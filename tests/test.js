@@ -160,12 +160,29 @@ async function main() {
   p = await raw.run(rules([R([T("from", "contains", "mybank")], [move(fin)]), R([T("any", "", "")], [{ type: "delete", value: "" }])], { folders: [fin] })); await sleep(1500);
   await check("mail already in its destination is left there", (await subjects(fin)) === "f1,f2", await subjects(fin));
 
+  // Nothing runs on its own until the disclaimer has been accepted.
+  await browser.storage.local.clear();
+  await H.empty(src); await H.add(src, msg("gate-me"), { read: false });
+  await browser.storage.local.set({ config: cfg({ folders: [src], matchMode: "everything", triggers: trig({ periodic: true, periodMinutes: 1 }) }) });
+  await sleep(70000);
+  await check("no automatic run before acceptance", !(await H.state(src))[0].star);
+  await browser.storage.local.set({ accepted: { version: DISCLAIMER_VERSION } });
+  await sleep(70000);
+  await check("automatic run starts after acceptance", (await H.state(src))[0].star);
+  await P.configure(cfg());
+
   // The window itself: render, edit, Save, Revert.
   await browser.storage.local.clear();
   await browser.storage.local.set({ config: cfg({ folders: [src], terms: ["newsletter.com", "shop-a.com", "shop-b.com"].map((v) => T("from", "contains", v)), actions: [{ type: "move", value: dst }], debug: { log: false, preview: false } }) });
   await browser.windows.create({ url: browser.runtime.getURL("ui/window.html"), type: "popup", width: 960, height: 860 });
   await sleep(3000);
   const view = browser.extension.getViews().find((v) => v.location.href.includes("window.html"));
+  const $0 = (s) => view.document.querySelector(s);
+  await check("disclaimer shown on first use", $0("#disclaimerDialog").open && !$0("#disclaimerAccept").hidden);
+  $0("#disclaimerDialog").dispatchEvent(new Event("cancel", { cancelable: true }));
+  await check("disclaimer stays until answered", $0("#disclaimerDialog").open);
+  $0("#acceptDisclaimer").click(); await sleep(800);
+  await check("accepting is stored", !$0("#disclaimerDialog").open && (await browser.storage.local.get("accepted")).accepted.version === DISCLAIMER_VERSION);
   const $ = (s) => view.document.querySelector(s);
   await check("window loads clean", $("#save").disabled && $("#rules").children.length === 3 && $("#folders").querySelectorAll("input").length > 5);
   await H.log("snapshot " + (await H.snapshot(SHOT)));
@@ -181,9 +198,47 @@ async function main() {
   $("#revert").click(); await sleep(2500);
   const v2 = browser.extension.getViews().find((v) => v.location.href.includes("window.html"));
   await check("revert restores", v2.document.querySelector("#tNewMail").checked === true);
+  // Export and import of settings.
+  {
+    const v = browser.extension.getViews().find((x) => x.location.href.includes("window.html"));
+    const q = (sel) => v.document.querySelector(sel);
+    const exported = JSON.parse(v.buildExport({ folders: [], rules: [], marker: 1 }));
+    await check("export file format", exported.format === "power-filter-now-settings" && exported.config.marker === 1 && !("accepted" in exported));
+    const url = URL.createObjectURL(new Blob([v.buildExport({ rules: [] })], { type: "application/json" }));
+    const id = await browser.downloads.download({ url, filename: "export-test.json", saveAs: false });
+    await sleep(2000);
+    const [dl] = await browser.downloads.search({ id });
+    await check("export downloads a file", dl.state === "complete" && dl.filename.endsWith("export-test.json"), JSON.stringify(dl));
+
+    const before = JSON.stringify(await browser.storage.local.get("config"));
+    const acceptedBefore = JSON.stringify(await browser.storage.local.get("accepted"));
+    const rule = (from, dest) => ({ conditions: [{ attrib: "from", op: "contains", value: from, header: "" }], actions: [{ type: "move", value: dest }] });
+    const settings = { folders: [src, "mailbox://nobody@Local%20Folders/Gone"], rules: [rule("a.example", dst), rule("b.example", "mailbox://nobody@Local%20Folders/AlsoGone")],
+      which: { mode: "unread", days: 30 }, triggers: Object.assign(cfg().triggers, { periodMinutes: 7 }), debug: { log: true, preview: true } };
+    const give = async (text) => {
+      const dt = new v.DataTransfer(); dt.items.add(new v.File([text], "s.json"));
+      q("#importFile").files = dt.files; q("#importFile").dispatchEvent(new v.Event("change")); await sleep(1000);
+    };
+    await give(JSON.stringify({ format: "power-filter-now-settings", config: settings }));
+    await check("import fills the window", q("#rules").querySelectorAll(".rule").length === 2 && q("#which").value === "unread" && q("#tMinutes").value === "7" && q("#dPreview").checked && q("#dLog").checked);
+    await check("import is unsaved until Save", !q("#save").disabled && JSON.stringify(await browser.storage.local.get("config")) === before);
+    await check("import reports missing folders", /dropped/.test(q("#status").textContent) && /destination/.test(q("#status").textContent), q("#status").textContent);
+    await check("import keeps the disclaimer answer", JSON.stringify(await browser.storage.local.get("accepted")) === acceptedBefore);
+    q("#save").click(); await sleep(800);
+    const saved = (await browser.storage.local.get("config")).config;
+    await check("imported settings save", saved.rules.length === 2 && saved.folders.length === 1 && saved.which.mode === "unread");
+    await P.configure(cfg());
+    for (const [name, text] of [["not JSON", "{oops"], ["wrong file", JSON.stringify({ hello: 1 })], ["bad rules", JSON.stringify({ format: "power-filter-now-settings", config: { rules: [{ conditions: [{ attrib: "nonsense" }], actions: [] }] } })]]) {
+      await give(text);
+      await check("import rejects: " + name, /^Not imported/.test(q("#status").textContent) && q("#rules").querySelectorAll(".rule").length === 2, q("#status").textContent);
+    }
+  }
   const win = browser.extension.getViews().find((v) => v.location.href.includes("window.html")).document;
   win.querySelector("#about").click(); await sleep(500);
   await check("about box", win.querySelector("#aboutDialog").open && win.querySelector("#aboutVersion").textContent === `Version ${browser.runtime.getManifest().version}`);
+  win.querySelector("#showDisclaimer").click(); await sleep(300);
+  await check("disclaimer viewable from About", win.querySelector("#disclaimerDialog").open && win.querySelector("#disclaimerAccept").hidden);
+  win.querySelector("#closeDisclaimer").click();
   win.querySelector("#closeAbout").click();
   win.querySelector("#eraseLog").click(); await sleep(1000);
   await check("clear log button", (await raw.readLog()) === "");

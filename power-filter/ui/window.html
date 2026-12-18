@@ -15,6 +15,9 @@
       <strong>Folders to filter</strong>
       <span id="folderCount"></span>
       <button id="refresh" type="button">Refresh list</button>
+      <button id="exportSettings" type="button">Export settings…</button>
+      <button id="importSettings" type="button">Import settings…</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
       <button id="about" type="button">About</button>
     </div>
     <div id="folders"></div>
@@ -74,13 +77,30 @@
     </div>
   </footer>
 
+  <dialog id="disclaimerDialog">
+    <h2>Before you use Power Filter Now</h2>
+    <p>Power Filter Now is provided "as is", without warranty of any kind, express or implied. It can move, copy, forward, delete and change the status of email, including automatically and on many messages at once. You are responsible for the folders and rules you choose.</p>
+    <p>To the fullest extent permitted by law, KATR Software Inc. is not liable for lost, misplaced, deleted or forwarded messages, or for any other loss or damage arising from the use of this software. Back up mail that matters, and try new rules with "Preview only" first.</p>
+    <p>Use is also subject to the Mozilla Public License 2.0, which includes its own disclaimer of warranty and limitation of liability.</p>
+    <div class="line" id="disclaimerAccept">
+      <button id="acceptDisclaimer" type="button" class="primary">I accept</button>
+      <button id="declineDisclaimer" type="button">Decline and close</button>
+    </div>
+    <div class="line" id="disclaimerView">
+      <button id="closeDisclaimer" type="button" class="primary">Close</button>
+    </div>
+  </dialog>
+
   <dialog id="aboutDialog">
     <h2 id="aboutName"></h2>
     <div id="aboutVersion"></div>
     <div id="aboutDescription"></div>
     <div>© 2026 KATR Software Inc.</div>
     <div><a id="aboutLink" href="https://www.katr.com">https://www.katr.com</a></div>
-    <div class="line"><button id="closeAbout" type="button" class="primary">Close</button></div>
+    <div class="line">
+      <button id="showDisclaimer" type="button">Disclaimer</button>
+      <button id="closeAbout" type="button" class="primary">Close</button>
+    </div>
   </dialog>
 
   <dialog id="logDialog">

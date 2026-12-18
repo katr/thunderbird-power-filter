@@ -7,6 +7,9 @@
 
 // Version 1.0 kept one set of criteria with one set of actions. Version 1.1
 // keeps a list of rules, each with its own conditions and actions.
+// Raise this when the disclaimer text changes, so everyone is asked again.
+const DISCLAIMER_VERSION = 1;
+
 function migrate(config) {
   if (!config || config.rules) {
     return config;

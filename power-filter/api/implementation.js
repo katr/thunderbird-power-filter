@@ -104,7 +104,7 @@ function createEngine() {
   // A custom search term that means "is one of the messages already chosen".
   // It lets Thunderbird's own filter runner carry out the actions on exactly
   // those messages.
-  const TERM_ID = `power-filter-now@local#${Date.now()}`;
+  const TERM_ID = `power-filter-now@katr.com#${Date.now()}`;
   const selections = new Map();
   MailServices.filters.addCustomTerm({
     id: TERM_ID,

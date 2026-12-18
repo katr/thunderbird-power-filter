@@ -155,6 +155,13 @@ dialog {
   width: 90%;
   height: 80%;
 }
+#disclaimerDialog {
+  width: 480px;
+  height: fit-content;
+}
+#disclaimerDialog h2 {
+  margin: 0;
+}
 #aboutDialog {
   width: 380px;
   height: fit-content;

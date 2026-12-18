@@ -396,7 +396,11 @@ function actionValue(action) {
 
 /* ---------- Options ---------- */
 
+// Each bound control can be refreshed from the settings, for Import.
+const syncers = [];
+
 function bindCheck(id, object, key) {
+  syncers.push(() => ($(id).checked = object[key]));
   $(id).checked = object[key];
   $(id).addEventListener("change", () => {
     object[key] = $(id).checked;
@@ -406,6 +410,7 @@ function bindCheck(id, object, key) {
 }
 
 function bindValue(id, object, key, number = false) {
+  syncers.push(() => ($(id).value = object[key]));
   $(id).value = object[key];
   $(id).addEventListener("input", () => {
     object[key] = number ? Number($(id).value) : $(id).value;
@@ -473,6 +478,12 @@ async function runNow() {
   updateEnabled();
 }
 
+function showDisclaimer(needsAcceptance) {
+  $("disclaimerAccept").hidden = !needsAcceptance;
+  $("disclaimerView").hidden = needsAcceptance;
+  $("disclaimerDialog").showModal();
+}
+
 async function showLog() {
   $("logText").textContent = (await browser.powerFilter.readLog()) || "The log is empty.";
   $("logDialog").showModal();
@@ -485,12 +496,114 @@ async function loadLists() {
   renderRules();
 }
 
-async function init() {
-  const stored = migrate((await browser.storage.local.get("config")).config) ?? {};
-  config = structuredClone(DEFAULTS);
-  for (const [key, value] of Object.entries(stored)) {
-    config[key] = ["which", "triggers", "debug"].includes(key) ? { ...config[key], ...value } : value;
+/* ---------- Export and import ---------- */
+
+const EXPORT_FORMAT = "power-filter-now-settings";
+
+// Saved or imported settings laid over the defaults, so missing parts are filled in.
+function withDefaults(stored) {
+  const result = structuredClone(DEFAULTS);
+  for (const [key, value] of Object.entries(migrate(stored) ?? {})) {
+    result[key] = ["which", "triggers", "debug"].includes(key) ? { ...result[key], ...value } : value;
   }
+  return result;
+}
+
+// The disclaimer acceptance is not part of the file: each installation asks for itself.
+function buildExport(cfg) {
+  return JSON.stringify(
+    {
+      format: EXPORT_FORMAT,
+      exported: new Date().toISOString(),
+      addonVersion: browser.runtime.getManifest().version,
+      config: cfg,
+    },
+    null,
+    2
+  );
+}
+
+function parseImport(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    throw new Error("That file is not valid JSON.");
+  }
+  if (data?.format !== EXPORT_FORMAT || !data.config || typeof data.config !== "object") {
+    throw new Error("That is not a Power Filter Now settings file.");
+  }
+  const cfg = withDefaults(data.config);
+  const shapeOk =
+    Array.isArray(cfg.folders) &&
+    Array.isArray(cfg.rules) &&
+    cfg.rules.length > 0 &&
+    cfg.rules.every(
+      (r) =>
+        Array.isArray(r?.conditions) &&
+        r.conditions.length > 0 &&
+        r.conditions.every((c) => c && c.attrib in ATTRIBUTES) &&
+        Array.isArray(r.actions) &&
+        r.actions.length > 0 &&
+        r.actions.every((a) => a && a.type in ACTIONS)
+    );
+  if (!shapeOk) {
+    throw new Error("The rules in that file are incomplete or from a newer version.");
+  }
+  return cfg;
+}
+
+async function exportSettings() {
+  const url = URL.createObjectURL(new Blob([buildExport(config)], { type: "application/json" }));
+  try {
+    await browser.downloads.download({ url, filename: "power-filter-settings.json", saveAs: true });
+    showStatus("Settings exported (what is in the window now, saved or not).");
+  } catch (e) {
+    if (!/cancel/i.test(e.message)) {
+      showStatus(`Could not export: ${e.message}`, true);
+    }
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+}
+
+// Replaces what is in the window. Nothing is stored until Save.
+function applyImport(cfg) {
+  const known = new Set(accounts.flatMap((a) => a.folders.map((f) => f.uri)));
+  const missing = cfg.folders.filter((u) => !known.has(u));
+  config.folders = cfg.folders.filter((u) => known.has(u));
+  config.rules = cfg.rules;
+  Object.assign(config.which, cfg.which);
+  Object.assign(config.triggers, cfg.triggers);
+  Object.assign(config.debug, cfg.debug);
+  syncers.forEach((sync) => sync());
+  updateEnabled();
+  renderFolders();
+  renderRules();
+  changed();
+  const unknownTargets = cfg.rules
+    .flatMap((r) => r.actions)
+    .filter((a) => ["move", "copy"].includes(a.type) && a.value && !known.has(a.value)).length;
+  const notes = [];
+  if (missing.length) {
+    notes.push(`${missing.length} checked folder(s) are not in this profile and were dropped.`);
+  }
+  if (unknownTargets) {
+    notes.push(`${unknownTargets} move/copy destination(s) are not in this profile; choose new ones.`);
+  }
+  showStatus(["Settings imported. Click Save to keep them.", ...notes].join("\n"), notes.length > 0);
+}
+
+async function importFile(file) {
+  try {
+    applyImport(parseImport(await file.text()));
+  } catch (e) {
+    showStatus(`Not imported. ${e.message}`, true);
+  }
+}
+
+async function init() {
+  config = withDefaults((await browser.storage.local.get("config")).config);
 
   bindValue("which", config.which, "mode");
   bindValue("days", config.which, "days", true);
@@ -509,6 +622,15 @@ async function init() {
   $("run").addEventListener("click", runNow);
   $("close").addEventListener("click", () => window.close());
   $("refresh").addEventListener("click", loadLists);
+  $("exportSettings").addEventListener("click", exportSettings);
+  $("importSettings").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", async () => {
+    const file = $("importFile").files[0];
+    $("importFile").value = "";
+    if (file) {
+      await importFile(file);
+    }
+  });
   $("viewLog").addEventListener("click", showLog);
   $("about").addEventListener("click", () => {
     const manifest = browser.runtime.getManifest();
@@ -516,6 +638,19 @@ async function init() {
     $("aboutVersion").textContent = `Version ${manifest.version}`;
     $("aboutDescription").textContent = manifest.description;
     $("aboutDialog").showModal();
+  });
+  $("showDisclaimer").addEventListener("click", () => showDisclaimer(false));
+  $("closeDisclaimer").addEventListener("click", () => $("disclaimerDialog").close());
+  $("declineDisclaimer").addEventListener("click", () => window.close());
+  $("acceptDisclaimer").addEventListener("click", async () => {
+    await browser.storage.local.set({ accepted: { version: DISCLAIMER_VERSION, date: new Date().toISOString() } });
+    $("disclaimerDialog").close();
+  });
+  // Until it is accepted, Escape must not dismiss the disclaimer.
+  $("disclaimerDialog").addEventListener("cancel", (event) => {
+    if (!$("disclaimerAccept").hidden) {
+      event.preventDefault();
+    }
   });
   $("closeAbout").addEventListener("click", () => $("aboutDialog").close());
   $("aboutLink").addEventListener("click", (event) => {
@@ -542,6 +677,10 @@ async function init() {
   $("showLogFile").addEventListener("click", () => browser.powerFilter.showLogFile());
 
   updateEnabled();
+  const { accepted } = await browser.storage.local.get("accepted");
+  if (!(accepted?.version >= DISCLAIMER_VERSION)) {
+    showDisclaimer(true);
+  }
   await loadLists();
   savedJson = snapshot();
   changed();

@@ -48,4 +48,4 @@ class Pop(socketserver.StreamRequestHandler):
 class S(socketserver.ThreadingTCPServer): daemon_threads=True
 for port,h in ((12525,Smtp),(12110,Pop)):
     threading.Thread(target=S(("127.0.0.1",port),h).serve_forever,daemon=True).start()
-time.sleep(600)
+time.sleep(1000)

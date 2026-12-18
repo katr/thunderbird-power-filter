@@ -47,13 +47,14 @@ browser.menus.onClicked.addListener((info) => {
 
 // The automatic triggers live in the experiment; keep it in step with what is saved.
 async function applyConfig() {
-  const { config } = await browser.storage.local.get("config");
-  if (config) {
+  const { config, accepted } = await browser.storage.local.get(["config", "accepted"]);
+  // Nothing runs on its own until the disclaimer has been accepted.
+  if (config && accepted?.version >= DISCLAIMER_VERSION) {
     await browser.powerFilter.configure(migrate(config));
   }
 }
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.config) {
+  if (area === "local" && (changes.config || changes.accepted)) {
     applyConfig();
   }
 });

@@ -7,6 +7,8 @@ A Thunderbird add-on: a separate set of filter rules that you can run across any
 2. Click the gear icon, then **Install Add-on From File…**, and pick `power-filter-now-<version>.xpi` (from the releases page, or build it as below).
 3. Thunderbird warns that the add-on has full access to Thunderbird and your computer. It needs this to use Thunderbird's own filter engine.
 
+If you installed an earlier version (before 1.4.0), remove it first. It has a different ID, so this installs as a new add-on, and your saved settings are not carried over.
+
 Open it with the **Power Filter** toolbar button or **Tools → Power Filter Now…**.
 If the button isn't there, right-click the toolbar, choose **Customize…** and drag it in.
 
@@ -41,6 +43,22 @@ Each line reads "when this matches → do this". The buttons at the end of a lin
 - **Automatic runs with Copy or Forward** act on each message once, so a periodic run doesn't send the same mail again. Run Now has no such limit.
 - **Delete** follows your account's normal delete setting, as Thunderbird's own filters do.
 
+## Moving or backing up settings
+**Export settings…** saves what is in the window to a file, and **Import settings…** loads one.
+Importing fills the window and marks it as unsaved, so you can look it over and then **Save**.
+Use this before removing the add-on, because Thunderbird deletes an add-on's settings when it is removed.
+The disclaimer acceptance is not exported. Folder choices are tied to the profile they came from:
+on another profile, folders that don't exist are dropped and missing move/copy destinations are flagged.
+
+## Disclaimer
+Power Filter Now is provided "as is", without warranty of any kind, express or implied. It can move, copy, forward, delete and change the status of email, including automatically and on many messages at once. You are responsible for the folders and rules you choose.
+
+To the fullest extent permitted by law, KATR Software Inc. is not liable for lost, misplaced, deleted or forwarded messages, or for any other loss or damage arising from the use of this software. Back up mail that matters, and try new rules with "Preview only" first.
+
+Use is also subject to the Mozilla Public License 2.0, which includes its own disclaimer of warranty and limitation of liability.
+
+The window asks for acceptance on first use, and nothing runs automatically until it has been accepted. The **Disclaimer** button in **About** shows it again.
+
 ## Files it writes (in your Thunderbird profile folder)
 - `power-filter.log`: when logging or Preview is on. It contains sender and subject lines.
 - `power-filter-history.json`: message IDs already copied or forwarded by automatic runs.
@@ -62,7 +80,7 @@ It relies on Thunderbird internals, so a major update can break it. Thunderbird 
 - Test with `python tests/run.py` (Windows). Read the notes at the top of that file first.
 
 Tested on Thunderbird 162.0 (64-bit, Windows 10) with local folders and a POP3 account. IMAP is
-not yet tested. The manifest allows version 140 and later, but older versions are untested.
+not yet tested. The manifest requires version 162 or later.
 
 ## License
 [Mozilla Public License 2.0](LICENSE). Copyright (c) 2026 KATR Software Inc.

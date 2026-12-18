@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 (2026-12-18)
+- New add-on ID, `power-filter-now@katr.com`. Earlier versions must be removed first; settings do not carry over.
+- Requires Thunderbird 162 or later.
+- Export and import of settings.
+- First-use disclaimer. Nothing runs automatically until it is accepted.
+
 ## 1.3.0 (2026-12-17)
 - About button, and KATR Software Inc. listed as developer.
 - Licensed under the Mozilla Public License 2.0.
