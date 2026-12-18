@@ -73,7 +73,9 @@ footer {
 }
 .row {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) 26px 18px minmax(0, 1fr) 190px;
+  /* The action column is about 40% narrower in its folder box than an even
+     split would make it; the condition's text box gets the difference. */
+  grid-template-columns: 30px minmax(0, 1fr) 26px 18px calc(30% - 15px) 190px;
   gap: 4px;
   margin-bottom: 2px;
 }

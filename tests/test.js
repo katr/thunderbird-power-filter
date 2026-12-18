@@ -187,6 +187,15 @@ async function main() {
   await check("window loads clean", $("#save").disabled && $("#rules").children.length === 3 && $("#folders").querySelectorAll("input").length > 5);
   await H.log("snapshot " + (await H.snapshot(SHOT)));
   await check("old config upgraded in window", view.document.querySelectorAll("#rules .rule").length === 3);
+  {
+    const box = view.document.querySelector('#rules .rule .row > .part:nth-child(2) .value input[type="text"]');
+    box.dispatchEvent(new view.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await sleep(500);
+    const rules = view.document.querySelectorAll("#rules .rule");
+    await check("Enter in a condition adds a rule and focuses it", rules.length === 4 && rules[1].contains(view.document.activeElement), String(rules.length));
+    $("#revert").click(); await sleep(2000);
+    await check("revert after Enter test", view.document.querySelectorAll("#rules .rule").length === 3);
+  }
   await P.openLog(); await check("open log call", true); await H.log("NOTEPAD"); await sleep(3000);
   const before = JSON.stringify(await browser.storage.local.get("config"));
   $("#tNewMail").click(); await sleep(500);

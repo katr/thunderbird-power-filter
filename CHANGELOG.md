@@ -5,6 +5,8 @@
 - Requires Thunderbird 162 or later.
 - Export and import of settings.
 - First-use disclaimer. Nothing runs automatically until it is accepted.
+- Folders with the same name are told apart by their parent path (for example `Archives/Spam on account`) in the destination lists and the log. Destination lists are grouped under a heading per account.
+- Narrower folder box on action lines, giving the condition text box more room; Enter in a condition text box adds a rule below, like "+".
 
 ## 1.3.0 (2026-12-17)
 - About button, and KATR Software Inc. listed as developer.

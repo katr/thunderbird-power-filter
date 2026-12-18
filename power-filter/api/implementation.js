@@ -146,9 +146,19 @@ function createEngine() {
     }
   }
 
+  // "Parent/Child" path of a folder below its account, so that same-named
+  // folders nested differently can be told apart.
+  function folderPath(folder) {
+    const names = [];
+    for (let f = folder; f && f.parent; f = f.parent) {
+      names.unshift(f.localizedName ?? f.prettyName);
+    }
+    return names.join("/");
+  }
+
   function folderLabel(uri) {
     const folder = existingFolder(uri);
-    return folder ? `${folder.localizedName ?? folder.prettyName} on ${folder.server.prettyName}` : uri;
+    return folder ? `${folderPath(folder)} on ${folder.server.prettyName}` : uri;
   }
 
   /* ---------- Log ---------- */
@@ -662,6 +672,7 @@ function createEngine() {
             folders.push({
               uri: folder.URI,
               name: folder.localizedName ?? folder.prettyName,
+              path: folderPath(folder),
               depth,
               canFile: folder.canFileMessages,
             });

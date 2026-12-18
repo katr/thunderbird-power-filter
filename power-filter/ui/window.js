@@ -92,8 +92,16 @@ function el(tag, props = {}, ...children) {
 
 function select(options, value, onChange, className = "") {
   const node = el("select", { className });
+  // An entry whose value is null starts a group: a non-selectable heading
+  // with the following entries beneath it.
+  let parent = node;
   for (const [v, label] of options) {
-    node.append(el("option", { value: v, textContent: label }));
+    if (v === null) {
+      parent = el("optgroup", { label });
+      node.append(parent);
+    } else {
+      parent.append(el("option", { value: v, textContent: label }));
+    }
   }
   if (options.some(([v]) => v === value)) {
     node.value = value;
@@ -178,7 +186,7 @@ function renderFolders() {
         changed();
       });
       boxes.push(check);
-      const label = el("label", {}, check, ` ${folder.name}`);
+      const label = el("label", { title: folder.path ?? folder.name }, check, ` ${folder.name}`);
       label.style.paddingInlineStart = `${18 + folder.depth * 18}px`;
       box.append(label);
       check.dataset.uri = folder.uri;
@@ -242,6 +250,27 @@ function button(text, title, onClick, disabled = false) {
   });
   return node;
 }
+
+// Enter in a condition's text box does what the rule's "+" button does:
+// add a rule below, then put the cursor in its text box.
+function enterAddsRule(event) {
+  const target = event.target;
+  if (event.key !== "Enter" || event.isComposing || !target.matches('input[type="text"]')) {
+    return;
+  }
+  const row = target.closest(".row");
+  if (!row || target.closest(".part") !== row.children[1]) {
+    return;
+  }
+  const blocks = [...$("rules").children];
+  const index = blocks.indexOf(row.closest(".rule"));
+  event.preventDefault();
+  blocks[index].querySelector('button[title="Add a rule below"]').click();
+  const next = $("rules").children[index + 1];
+  const box = next && [...next.querySelectorAll(".row")[0].children[1].querySelectorAll('input[type="text"]')].pop();
+  box?.focus();
+}
+$("rules").addEventListener("keydown", enterAddsRule);
 
 function conditionPart(term) {
   const attribute = select(
@@ -371,13 +400,17 @@ function actionValue(action) {
     case "copy": {
       const options = [["", "Choose a folder…"]];
       for (const account of accounts) {
-        for (const f of account.folders.filter((f) => f.canFile)) {
-          options.push([f.uri, `${"  ".repeat(f.depth)}${f.name} on ${account.name}`]);
+        const fileable = account.folders.filter((f) => f.canFile);
+        if (fileable.length) {
+          options.push([null, account.name]);
+        }
+        for (const f of fileable) {
+          options.push([f.uri, f.path ?? f.name]);
         }
       }
       // Keep a saved destination even if its account is not listed right now.
       if (action.value && !options.some(([v]) => v === action.value)) {
-        options.push([action.value, `(missing) ${action.value}`]);
+        options.splice(1, 0, [action.value, `(missing) ${action.value}`]);
       }
       return select(options, action.value, set);
     }
