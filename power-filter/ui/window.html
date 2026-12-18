@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License,
+     v. 2.0. If a copy of the MPL was not distributed with this file, You can
+     obtain one at https://mozilla.org/MPL/2.0/.
+     Copyright (c) 2026 KATR Software Inc. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Power Filter Now</title>
+  <link rel="stylesheet" href="window.css">
+</head>
+<body>
+  <section id="folderSection">
+    <div class="heading">
+      <strong>Folders to filter</strong>
+      <span id="folderCount"></span>
+      <button id="refresh" type="button">Refresh list</button>
+      <button id="about" type="button">About</button>
+    </div>
+    <div id="folders"></div>
+  </section>
+
+  <section id="filterSection">
+    <div class="hint">Rules apply from the top down. Once a message is moved or deleted, later rules leave it alone.</div>
+    <div id="rules" class="rows"></div>
+    <div class="line">
+      <label for="which">Apply to:</label>
+      <select id="which">
+        <option value="all">All mail, old and new</option>
+        <option value="unread">Unread mail only</option>
+        <option value="read">Read mail only</option>
+        <option value="newer">Recent mail only (up to N days old)</option>
+        <option value="older">Old mail only (more than N days old)</option>
+      </select>
+      <span id="daysBox"><label>N = <input id="days" type="number" min="0" value="30"></label> days</span>
+      <span class="hint">Used by manual and periodic runs.</span>
+    </div>
+  </section>
+
+  <fieldset>
+    <legend>Apply filter when:</legend>
+    <label><input type="checkbox" id="tManual"> Manually Run</label>
+    <div class="line">
+      <label><input type="checkbox" id="tNewMail"> Getting New Mail:</label>
+      <select id="tTiming">
+        <option value="before">Filter before Spam Classification</option>
+        <option value="after">Filter after Spam Classification</option>
+      </select>
+    </div>
+    <label><input type="checkbox" id="tArchive"> Archiving</label>
+    <label><input type="checkbox" id="tSent"> After Sending</label>
+    <div class="line">
+      <label><input type="checkbox" id="tPeriodic"> Periodically, every</label>
+      <input id="tMinutes" type="number" min="1" value="10"> minutes
+    </div>
+  </fieldset>
+
+  <footer>
+    <div class="line">
+      <label><input type="checkbox" id="dLog"> Write to log</label>
+      <label><input type="checkbox" id="dPreview"> Preview only (log what would happen, change nothing)</label>
+      <button id="viewLog" type="button">View log</button>
+      <button id="openLog" type="button">Open log in Notepad</button>
+      <button id="revealLog" type="button">Show log in Explorer</button>
+      <button id="eraseLog" type="button">Clear log</button>
+    </div>
+    <div class="line">
+      <span id="status" role="status"></span>
+      <span id="unsaved" class="hint" hidden>Unsaved changes</span>
+      <button id="save" type="button" disabled>Save</button>
+      <button id="revert" type="button" disabled>Revert</button>
+      <button id="run" type="button" class="primary">Run Now</button>
+      <button id="close" type="button">Close</button>
+    </div>
+  </footer>
+
+  <dialog id="aboutDialog">
+    <h2 id="aboutName"></h2>
+    <div id="aboutVersion"></div>
+    <div id="aboutDescription"></div>
+    <div>© 2026 KATR Software Inc.</div>
+    <div><a id="aboutLink" href="https://www.katr.com">https://www.katr.com</a></div>
+    <div class="line"><button id="closeAbout" type="button" class="primary">Close</button></div>
+  </dialog>
+
+  <dialog id="logDialog">
+    <pre id="logText"></pre>
+    <div class="line">
+      <button id="showLogFile" type="button">Show file in folder</button>
+      <button id="clearLog" type="button">Clear log</button>
+      <button id="closeLog" type="button" class="primary">Close</button>
+    </div>
+  </dialog>
+
+  <script src="../migrate.js"></script>
+  <script src="window.js"></script>
+</body>
+</html>

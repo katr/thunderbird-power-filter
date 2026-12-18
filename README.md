@@ -1,0 +1,70 @@
+# Power Filter Now
+
+A Thunderbird add-on: a separate set of filter rules that you can run across any set of server and local folders, on demand or automatically.
+
+## Install
+1. In Thunderbird, open the menu (≡), then **Add-ons and Themes**.
+2. Click the gear icon, then **Install Add-on From File…**, and pick `power-filter-now-<version>.xpi` (from the releases page, or build it as below).
+3. Thunderbird warns that the add-on has full access to Thunderbird and your computer. It needs this to use Thunderbird's own filter engine.
+
+Open it with the **Power Filter** toolbar button or **Tools → Power Filter Now…**.
+If the button isn't there, right-click the toolbar, choose **Customize…** and drag it in.
+
+## First run
+1. Check one small folder.
+2. Set up your rules.
+3. Tick **Preview only**, click **Run Now**, then **View log**.
+4. When the list looks right, untick Preview and run again.
+
+## Rules
+Each line reads "when this matches → do this". The buttons at the end of a line:
+
+| Button | Does |
+|---|---|
+| ↑ ↓ | Move the rule up or down |
+| & | Add a condition that must also match |
+| ⇉ | Add another action to the rule |
+| + | Add a rule below, with the same field and actions |
+| − | Remove the rule |
+
+- Separate lines work as "any of these". Use & for "all of these".
+- Rules apply from the top down. Once a message is moved or deleted (or hits Stop), later rules leave it alone. After other actions, it goes on to the next rule.
+- Pick **All messages** as the field for a rule that matches everything.
+- **Open log in Notepad**, **Show log in Explorer** and **Clear log** work on the log file. Clearing can't be undone.
+
+## How it behaves
+- **Save** stores everything in the window, folder checks included. Unsaved edits apply to **Run Now** only and are dropped when you close the window.
+- **Automatic runs** (new mail, archiving, after sending, periodic) always use the saved settings, including the saved Preview and log options.
+- **Checked folders apply to every trigger.** For new mail, check the Inbox. For After Sending, check the Sent folder. For Archiving, check the folder you archive *from*.
+- **Apply to** (all, unread, read, recent, old) affects manual and periodic runs. The other triggers act on the message that caused them.
+- **A message already in a rule's move destination** is left there. A folder is never copied into itself.
+- **Automatic runs with Copy or Forward** act on each message once, so a periodic run doesn't send the same mail again. Run Now has no such limit.
+- **Delete** follows your account's normal delete setting, as Thunderbird's own filters do.
+
+## Files it writes (in your Thunderbird profile folder)
+- `power-filter.log`: when logging or Preview is on. It contains sender and subject lines.
+- `power-filter-history.json`: message IDs already copied or forwarded by automatic runs.
+
+The add-on itself contacts no outside service.
+
+## About
+Made by KATR Software Inc., https://www.katr.com. The **About** button in the window shows this and the version.
+
+## If it stops working after a Thunderbird update
+It relies on Thunderbird internals, so a major update can break it. Thunderbird also has a setting that blocks add-ons of this kind (`extensions.experiments.suppressed` in the Config Editor). It is off by default.
+
+## Remove
+**Add-ons and Themes**, then **Remove**. The two files above stay until you delete them.
+
+## Develop
+- Source is in `power-filter/`: plain JavaScript, no dependencies.
+- Build the `.xpi` with `python build.py`. It is written to `dist/`.
+- Test with `python tests/run.py` (Windows). Read the notes at the top of that file first.
+
+Tested on Thunderbird 162.0 (64-bit, Windows 10) with local folders and a POP3 account. IMAP is
+not yet tested. The manifest allows version 140 and later, but older versions are untested.
+
+## License
+[Mozilla Public License 2.0](LICENSE). Copyright (c) 2026 KATR Software Inc.
+
+See also the [changelog](CHANGELOG.md) and [privacy policy](PRIVACY.md).

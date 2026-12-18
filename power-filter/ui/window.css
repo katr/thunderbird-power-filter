@@ -1,0 +1,177 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at https://mozilla.org/MPL/2.0/.
+ * Copyright (c) 2026 KATR Software Inc. */
+
+:root {
+  color-scheme: light dark;
+}
+body {
+  font: message-box;
+  font-size: 13px;
+  margin: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100vh;
+  box-sizing: border-box;
+  overflow: auto;
+}
+#folderSection {
+  flex: 1 1 200px;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#folders {
+  flex: 1;
+  overflow: auto;
+  border: 1px solid GrayText;
+  background: Field;
+  color: FieldText;
+  padding: 4px 8px;
+}
+#folders label {
+  display: block;
+  padding: 1px 0;
+}
+#folders .account {
+  font-weight: bold;
+  margin-top: 4px;
+}
+.heading,
+.line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#refresh {
+  margin-left: auto;
+}
+.rows {
+  border: 1px solid GrayText;
+  padding: 3px;
+  overflow: auto;
+}
+#rules {
+  height: 260px;
+  resize: vertical;
+  margin: 4px 0 6px;
+}
+#folderSection,
+#filterSection,
+fieldset,
+footer {
+  flex-shrink: 0;
+}
+.rule {
+  border-bottom: 1px solid color-mix(in srgb, GrayText 40%, transparent);
+  padding: 2px 0;
+}
+.row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 26px 18px minmax(0, 1fr) 190px;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+.part {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.part select {
+  width: 140px;
+}
+.part select.kind {
+  width: 170px;
+}
+.part .value {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+}
+.part .value > * {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.tools {
+  display: flex;
+  gap: 2px;
+  justify-content: flex-end;
+}
+.row button {
+  min-width: 26px;
+  padding-inline: 4px;
+}
+.word {
+  text-align: right;
+  color: GrayText;
+}
+fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+}
+legend {
+  font-weight: bold;
+}
+input[type="number"] {
+  width: 70px;
+}
+.hint {
+  color: GrayText;
+}
+footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#status {
+  flex: 1;
+  white-space: pre-wrap;
+}
+#status.error {
+  color: #d70022;
+}
+button,
+select,
+input[type="text"],
+input[type="email"],
+input[type="date"],
+input[type="number"] {
+  font: inherit;
+  padding: 3px 6px;
+}
+button.primary {
+  font-weight: bold;
+}
+dialog {
+  width: 90%;
+  height: 80%;
+}
+#aboutDialog {
+  width: 380px;
+  height: fit-content;
+}
+#aboutDialog h2 {
+  margin: 0;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#logText {
+  flex: 1;
+  overflow: auto;
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}

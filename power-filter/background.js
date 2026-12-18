@@ -1,0 +1,60 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at https://mozilla.org/MPL/2.0/.
+ * Copyright (c) 2026 KATR Software Inc. */
+
+"use strict";
+
+const WINDOW_URL = browser.runtime.getURL("ui/window.html");
+let windowId = null;
+
+async function openWindow() {
+  if (windowId !== null) {
+    try {
+      await browser.windows.update(windowId, { focused: true });
+      return;
+    } catch (e) {
+      windowId = null;
+    }
+  }
+  const win = await browser.windows.create({
+    url: WINDOW_URL,
+    type: "popup",
+    width: 1220,
+    height: 860,
+  });
+  windowId = win.id;
+}
+
+browser.windows.onRemoved.addListener((id) => {
+  if (id === windowId) {
+    windowId = null;
+  }
+});
+
+browser.browserAction.onClicked.addListener(openWindow);
+
+browser.menus.create({
+  id: "power-filter-now",
+  title: "Power Filter Now…",
+  contexts: ["tools_menu"],
+});
+browser.menus.onClicked.addListener((info) => {
+  if (info.menuItemId === "power-filter-now") {
+    openWindow();
+  }
+});
+
+// The automatic triggers live in the experiment; keep it in step with what is saved.
+async function applyConfig() {
+  const { config } = await browser.storage.local.get("config");
+  if (config) {
+    await browser.powerFilter.configure(migrate(config));
+  }
+}
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.config) {
+    applyConfig();
+  }
+});
+applyConfig();

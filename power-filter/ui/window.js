@@ -1,0 +1,550 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at https://mozilla.org/MPL/2.0/.
+ * Copyright (c) 2026 KATR Software Inc. */
+
+"use strict";
+
+const TEXT_OPS = [
+  ["contains", "contains"],
+  ["notContains", "doesn't contain"],
+  ["is", "is"],
+  ["isnt", "isn't"],
+  ["beginsWith", "begins with"],
+  ["endsWith", "ends with"],
+];
+const IS_ISNT = [["is", "is"], ["isnt", "isn't"]];
+
+// Attribute -> [label, operators]
+const ATTRIBUTES = {
+  subject: ["Subject", TEXT_OPS],
+  from: ["From", TEXT_OPS],
+  body: ["Body", TEXT_OPS.slice(0, 4)],
+  date: ["Date", [...IS_ISNT, ["before", "is before"], ["after", "is after"]]],
+  priority: ["Priority", [...IS_ISNT, ["higher", "is higher than"], ["lower", "is lower than"]]],
+  status: ["Status", IS_ISNT],
+  to: ["To", TEXT_OPS],
+  cc: ["Cc", TEXT_OPS],
+  toOrCc: ["To or Cc", TEXT_OPS],
+  allAddresses: ["From, To, Cc or Bcc", TEXT_OPS],
+  age: ["Age In Days", [["greater", "is greater than"], ["less", "is less than"], ["is", "is"]]],
+  size: ["Size (KB)", [["greater", "is greater than"], ["less", "is less than"]]],
+  tags: ["Tags", [...TEXT_OPS.slice(0, 4), ["isEmpty", "is empty"], ["isntEmpty", "isn't empty"]]],
+  custom: ["Custom header…", TEXT_OPS],
+  any: ["All messages", []],
+};
+
+const ACTIONS = {
+  move: "Move Message to",
+  copy: "Copy Message to",
+  forward: "Forward Message to",
+  markRead: "Mark As Read",
+  markUnread: "Mark As Unread",
+  star: "Add Star",
+  priority: "Set Priority to",
+  tag: "Tag Message",
+  junk: "Set Spam Status to",
+  delete: "Delete Message",
+  popDelete: "Delete From POP Server",
+  popFetch: "Fetch From POP Server",
+  ignoreThread: "Ignore Thread",
+  ignoreSubthread: "Ignore Subthread",
+  watchThread: "Watch Thread",
+  stop: "Stop Filter Execution",
+};
+
+const PRIORITIES = [["2", "Lowest"], ["3", "Low"], ["4", "Normal"], ["5", "High"], ["6", "Highest"]];
+const STATUSES = [["1", "Read"], ["2", "Replied"], ["4", "Starred"], ["4096", "Forwarded"], ["65536", "New"]];
+const JUNK = [["100", "Spam"], ["0", "Not Spam"]];
+
+const DEFAULTS = {
+  folders: [],
+  rules: [
+    {
+      conditions: [{ attrib: "from", op: "contains", value: "", header: "" }],
+      actions: [{ type: "move", value: "" }],
+    },
+  ],
+  which: { mode: "all", days: 30 },
+  triggers: {
+    manual: true,
+    newMail: false,
+    newMailTiming: "before",
+    archive: false,
+    sent: false,
+    periodic: false,
+    periodMinutes: 10,
+  },
+  debug: { log: false, preview: false },
+};
+
+const $ = (id) => document.getElementById(id);
+let config;
+let accounts = [];
+let tags = [];
+let savedJson = "";
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function select(options, value, onChange, className = "") {
+  const node = el("select", { className });
+  for (const [v, label] of options) {
+    node.append(el("option", { value: v, textContent: label }));
+  }
+  if (options.some(([v]) => v === value)) {
+    node.value = value;
+  }
+  node.addEventListener("change", () => onChange(node.value));
+  return node;
+}
+
+function input(type, value, onInput, props = {}) {
+  const node = el("input", { type, ...props });
+  node.value = value ?? "";
+  node.addEventListener("input", () => onInput(node.value));
+  return node;
+}
+
+/* ---------- Saving ---------- */
+
+// Nothing is stored until Save is pressed. Edits apply to Run Now only, so a
+// one-off run leaves the saved configuration (used by automatic runs) alone.
+function snapshot() {
+  return JSON.stringify({ ...config, folders: [...config.folders].sort() });
+}
+
+function changed() {
+  const dirty = snapshot() !== savedJson;
+  $("save").disabled = !dirty;
+  $("revert").disabled = !dirty;
+  $("unsaved").hidden = !dirty;
+}
+
+async function saveConfig() {
+  // An automatic trigger must never be saved with an incomplete filter.
+  const t = config.triggers;
+  const automatic = t.newMail || t.archive || t.sent || t.periodic;
+  const problem = automatic ? validate() : "";
+  if (problem) {
+    showStatus(`Not saved. ${problem}`, true);
+    return;
+  }
+  await browser.storage.local.set({ config });
+  savedJson = snapshot();
+  changed();
+  showStatus("Configuration saved.");
+}
+
+function showStatus(text, isError = false) {
+  $("status").textContent = text;
+  $("status").classList.toggle("error", isError);
+}
+
+/* ---------- Section 1: folders ---------- */
+
+function renderFolders() {
+  const box = $("folders");
+  box.textContent = "";
+  const checked = new Set(config.folders);
+
+  const setChecked = (uri, on) => {
+    on ? checked.add(uri) : checked.delete(uri);
+    config.folders = [...checked];
+  };
+  const updateCount = () => {
+    $("folderCount").textContent = `${config.folders.length} checked`;
+  };
+
+  for (const account of accounts) {
+    const all = el("input", { type: "checkbox" });
+    const boxes = [];
+    const syncAccount = () => {
+      const on = boxes.filter((b) => b.checked).length;
+      all.checked = on > 0 && on === boxes.length;
+      all.indeterminate = on > 0 && on < boxes.length;
+    };
+    box.append(el("label", { className: "account" }, all, ` ${account.name}`));
+
+    for (const folder of account.folders) {
+      const check = el("input", { type: "checkbox", checked: checked.has(folder.uri) });
+      check.addEventListener("change", () => {
+        setChecked(folder.uri, check.checked);
+        syncAccount();
+        updateCount();
+        changed();
+      });
+      boxes.push(check);
+      const label = el("label", {}, check, ` ${folder.name}`);
+      label.style.paddingInlineStart = `${18 + folder.depth * 18}px`;
+      box.append(label);
+      check.dataset.uri = folder.uri;
+    }
+
+    all.addEventListener("change", () => {
+      for (const b of boxes) {
+        b.checked = all.checked;
+        setChecked(b.dataset.uri, b.checked);
+      }
+      updateCount();
+      changed();
+    });
+    syncAccount();
+  }
+  updateCount();
+}
+
+/* ---------- Section 2: criteria ---------- */
+
+function valueControl(term) {
+  const set = (v) => {
+    term.value = v;
+    changed();
+  };
+  // Make sure a list control always stores what it shows.
+  const choose = (options) => {
+    if (!options.some(([v]) => v === term.value)) {
+      term.value = options[0]?.[0] ?? "";
+    }
+    return select(options, term.value, set);
+  };
+  switch (term.attrib) {
+    case "priority":
+      return choose(PRIORITIES);
+    case "status":
+      return choose(STATUSES);
+    case "tags":
+      if (term.op === "isEmpty" || term.op === "isntEmpty") {
+        return el("span");
+      }
+      return choose(tags.map((t) => [t.key, t.name]));
+    case "date":
+      return input("date", term.value, set);
+    case "age":
+    case "size":
+      return input("number", term.value, set, { min: 0 });
+    default:
+      return input("text", term.value, set);
+  }
+}
+
+/* ---------- Rules ---------- */
+
+function button(text, title, onClick, disabled = false) {
+  const node = el("button", { type: "button", textContent: text, title, disabled });
+  node.addEventListener("click", () => {
+    onClick();
+    renderRules();
+    changed();
+  });
+  return node;
+}
+
+function conditionPart(term) {
+  const attribute = select(
+    Object.entries(ATTRIBUTES).map(([k, [label]]) => [k, label]),
+    term.attrib,
+    (v) => {
+      term.attrib = v;
+      const ops = ATTRIBUTES[v][1];
+      if (!ops.some(([op]) => op === term.op)) {
+        term.op = ops[0]?.[0] ?? "";
+      }
+      term.value = "";
+      renderRules();
+      changed();
+    }
+  );
+  const part = el("div", { className: "part" }, attribute);
+  if (term.attrib === "any") {
+    return part;
+  }
+  part.append(
+    select(ATTRIBUTES[term.attrib][1], term.op, (v) => {
+      term.op = v;
+      renderRules();
+      changed();
+    })
+  );
+  const value = el("div", { className: "value" });
+  if (term.attrib === "custom") {
+    value.append(
+      input("text", term.header, (v) => {
+        term.header = v;
+        changed();
+      }, { placeholder: "Header, e.g. List-Id" })
+    );
+  }
+  value.append(valueControl(term));
+  part.append(value);
+  return part;
+}
+
+function actionPart(action) {
+  const type = select(Object.entries(ACTIONS), action.type, (v) => {
+    action.type = v;
+    action.value = "";
+    renderRules();
+    changed();
+  }, "kind");
+  return el("div", { className: "part" }, type, el("div", { className: "value" }, actionValue(action)));
+}
+
+const newCondition = (like) => ({
+  attrib: like.attrib,
+  op: like.op,
+  value: "",
+  header: like.header ?? "",
+});
+
+function renderRules() {
+  const box = $("rules");
+  const scroll = box.scrollTop;
+  box.textContent = "";
+  const rules = config.rules;
+  const swap = (i, j) => ([rules[i], rules[j]] = [rules[j], rules[i]]);
+
+  rules.forEach((rule, index) => {
+    const block = el("div", { className: "rule" });
+    const { conditions, actions } = rule;
+    const lines = Math.max(conditions.length, actions.length);
+    for (let i = 0; i < lines; i++) {
+      const condition = conditions[i];
+      const action = actions[i];
+      const tools = el("div", { className: "tools" });
+      if (i === 0) {
+        tools.append(
+          button("↑", "Move this rule up", () => swap(index, index - 1), index === 0),
+          button("↓", "Move this rule down", () => swap(index, index + 1), index === rules.length - 1),
+          button("&", "Add a condition that must also match", () => conditions.push(newCondition(conditions[0]))),
+          button("⇉", "Add another action", () => actions.push({ type: "markRead", value: "" })),
+          // A new rule starts with the same field and destination as this one.
+          button("+", "Add a rule below", () =>
+            rules.splice(index + 1, 0, {
+              conditions: [newCondition(conditions[0])],
+              actions: actions.map((a) => ({ ...a })),
+            })
+          ),
+          button("−", "Remove this rule", () => rules.splice(index, 1), rules.length === 1)
+        );
+      } else {
+        if (condition) {
+          tools.append(button("− and", "Remove this condition", () => conditions.splice(i, 1)));
+        }
+        if (action) {
+          tools.append(button("− action", "Remove this action", () => actions.splice(i, 1)));
+        }
+      }
+      block.append(
+        el("div", { className: "row" },
+          el("span", { className: "word", textContent: i && condition ? "and" : "" }),
+          condition ? conditionPart(condition) : el("span"),
+          el("span", { className: "word", textContent: action ? (i ? "+" : "→") : "" }),
+          el("span"),
+          action ? actionPart(action) : el("span"),
+          tools)
+      );
+    }
+    box.append(block);
+  });
+  box.scrollTop = scroll;
+}
+
+/* ---------- Action targets ---------- */
+
+function actionValue(action) {
+  const set = (v) => {
+    action.value = v;
+    changed();
+  };
+  const choose = (options) => {
+    if (!options.some(([v]) => v === action.value)) {
+      action.value = options[0]?.[0] ?? "";
+    }
+    return select(options, action.value, set);
+  };
+  switch (action.type) {
+    case "move":
+    case "copy": {
+      const options = [["", "Choose a folder…"]];
+      for (const account of accounts) {
+        for (const f of account.folders.filter((f) => f.canFile)) {
+          options.push([f.uri, `${"  ".repeat(f.depth)}${f.name} on ${account.name}`]);
+        }
+      }
+      // Keep a saved destination even if its account is not listed right now.
+      if (action.value && !options.some(([v]) => v === action.value)) {
+        options.push([action.value, `(missing) ${action.value}`]);
+      }
+      return select(options, action.value, set);
+    }
+    case "forward":
+      return input("email", action.value, set, { placeholder: "address@example.com" });
+    case "priority":
+      return choose(PRIORITIES);
+    case "tag":
+      return choose(tags.map((t) => [t.key, t.name]));
+    case "junk":
+      return choose(JUNK);
+    default:
+      return el("span");
+  }
+}
+
+/* ---------- Options ---------- */
+
+function bindCheck(id, object, key) {
+  $(id).checked = object[key];
+  $(id).addEventListener("change", () => {
+    object[key] = $(id).checked;
+    updateEnabled();
+    changed();
+  });
+}
+
+function bindValue(id, object, key, number = false) {
+  $(id).value = object[key];
+  $(id).addEventListener("input", () => {
+    object[key] = number ? Number($(id).value) : $(id).value;
+    updateEnabled();
+    changed();
+  });
+}
+
+function updateEnabled() {
+  $("tTiming").disabled = !config.triggers.newMail;
+  $("tMinutes").disabled = !config.triggers.periodic;
+  $("daysBox").hidden = !["newer", "older"].includes(config.which.mode);
+  $("run").disabled = !config.triggers.manual;
+  $("run").title = config.triggers.manual ? "" : "Check \"Manually Run\" to enable";
+  $("run").textContent = config.debug.preview ? "Run Now (preview)" : "Run Now";
+}
+
+/* ---------- Running ---------- */
+
+function validate() {
+  if (!config.folders.length) {
+    return "Check at least one folder.";
+  }
+  for (const [n, rule] of config.rules.entries()) {
+    const where = `Rule ${n + 1}`;
+    for (const t of rule.conditions) {
+      const needsValue = !["isEmpty", "isntEmpty"].includes(t.op) && t.attrib !== "any";
+      if (needsValue && !String(t.value).trim()) {
+        return `${where} has a condition with no value.`;
+      }
+      if (t.attrib === "custom" && !/^[^\s:]+$/.test(t.header.trim())) {
+        return `${where} needs a header name (no spaces or colon).`;
+      }
+    }
+    for (const a of rule.actions) {
+      if (["move", "copy"].includes(a.type) && !a.value) {
+        return `${where}: choose a destination folder.`;
+      }
+      if (a.type === "forward" && !/^\S+@\S+$/.test(a.value.trim())) {
+        return `${where}: enter an email address.`;
+      }
+      if (a.type === "tag" && !a.value) {
+        return `${where}: choose a tag.`;
+      }
+    }
+  }
+  return "";
+}
+
+async function runNow() {
+  const problem = validate();
+  if (problem) {
+    showStatus(problem, true);
+    return;
+  }
+  $("run").disabled = true;
+  showStatus("Running…");
+  try {
+    const r = await browser.powerFilter.run(config);
+    const summary = `${r.preview ? "Preview: would act on" : "Acted on"} ${r.matched} message(s) in ${r.folders} folder(s).`;
+    showStatus([summary, ...r.errors].join("\n"), r.errors.length > 0);
+  } catch (e) {
+    showStatus(`Failed: ${e.message}`, true);
+  }
+  updateEnabled();
+}
+
+async function showLog() {
+  $("logText").textContent = (await browser.powerFilter.readLog()) || "The log is empty.";
+  $("logDialog").showModal();
+  $("logText").scrollTop = $("logText").scrollHeight;
+}
+
+async function loadLists() {
+  [accounts, tags] = await Promise.all([browser.powerFilter.getFolders(), browser.powerFilter.getTags()]);
+  renderFolders();
+  renderRules();
+}
+
+async function init() {
+  const stored = migrate((await browser.storage.local.get("config")).config) ?? {};
+  config = structuredClone(DEFAULTS);
+  for (const [key, value] of Object.entries(stored)) {
+    config[key] = ["which", "triggers", "debug"].includes(key) ? { ...config[key], ...value } : value;
+  }
+
+  bindValue("which", config.which, "mode");
+  bindValue("days", config.which, "days", true);
+  bindCheck("tManual", config.triggers, "manual");
+  bindCheck("tNewMail", config.triggers, "newMail");
+  bindValue("tTiming", config.triggers, "newMailTiming");
+  bindCheck("tArchive", config.triggers, "archive");
+  bindCheck("tSent", config.triggers, "sent");
+  bindCheck("tPeriodic", config.triggers, "periodic");
+  bindValue("tMinutes", config.triggers, "periodMinutes", true);
+  bindCheck("dLog", config.debug, "log");
+  bindCheck("dPreview", config.debug, "preview");
+  $("save").addEventListener("click", saveConfig);
+  $("revert").addEventListener("click", () => location.reload());
+
+  $("run").addEventListener("click", runNow);
+  $("close").addEventListener("click", () => window.close());
+  $("refresh").addEventListener("click", loadLists);
+  $("viewLog").addEventListener("click", showLog);
+  $("about").addEventListener("click", () => {
+    const manifest = browser.runtime.getManifest();
+    $("aboutName").textContent = manifest.name;
+    $("aboutVersion").textContent = `Version ${manifest.version}`;
+    $("aboutDescription").textContent = manifest.description;
+    $("aboutDialog").showModal();
+  });
+  $("closeAbout").addEventListener("click", () => $("aboutDialog").close());
+  $("aboutLink").addEventListener("click", (event) => {
+    event.preventDefault();
+    browser.windows.openDefaultBrowser($("aboutLink").href);
+  });
+  $("revealLog").addEventListener("click", () =>
+    browser.powerFilter.showLogFile().catch((e) => showStatus(`Could not show the log: ${e.message}`, true))
+  );
+  $("eraseLog").addEventListener("click", () =>
+    browser.powerFilter.clearLog().then(
+      () => showStatus("Log cleared."),
+      (e) => showStatus(`Could not clear the log: ${e.message}`, true)
+    )
+  );
+  $("openLog").addEventListener("click", () =>
+    browser.powerFilter.openLog().catch((e) => showStatus(`Could not open the log: ${e.message}`, true))
+  );
+  $("closeLog").addEventListener("click", () => $("logDialog").close());
+  $("clearLog").addEventListener("click", async () => {
+    await browser.powerFilter.clearLog();
+    $("logText").textContent = "The log is empty.";
+  });
+  $("showLogFile").addEventListener("click", () => browser.powerFilter.showLogFile());
+
+  updateEnabled();
+  await loadLists();
+  savedJson = snapshot();
+  changed();
+}
+
+init();

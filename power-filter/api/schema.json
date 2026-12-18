@@ -1,0 +1,15 @@
+[
+  {
+    "namespace": "powerFilter",
+    "functions": [
+      { "name": "getFolders", "type": "function", "async": true, "parameters": [] },
+      { "name": "getTags", "type": "function", "async": true, "parameters": [] },
+      { "name": "configure", "type": "function", "async": true, "parameters": [{ "name": "config", "type": "any" }] },
+      { "name": "run", "type": "function", "async": true, "parameters": [{ "name": "config", "type": "any" }] },
+      { "name": "readLog", "type": "function", "async": true, "parameters": [] },
+      { "name": "clearLog", "type": "function", "async": true, "parameters": [] },
+      { "name": "openLog", "type": "function", "async": true, "parameters": [] },
+      { "name": "showLogFile", "type": "function", "async": true, "parameters": [] }
+    ]
+  }
+]
