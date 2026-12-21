@@ -382,6 +382,49 @@ function renderRules() {
   box.scrollTop = scroll;
 }
 
+/* ---------- Sorting ---------- */
+
+// The text a condition shows: the chosen name for list values, else what was typed.
+function conditionText({ attrib, value }) {
+  const list = { priority: PRIORITIES, status: STATUSES, tags: tags.map((t) => [t.key, t.name]) }[attrib];
+  return list?.find(([v]) => v === value)?.[1] ?? String(value);
+}
+
+// "account/Parent/Child" of a rule's first move or copy; "" if it has none.
+function destinationText({ actions }) {
+  const target = actions.find((a) => a.type === "move" || a.type === "copy")?.value;
+  if (!target) {
+    return "";
+  }
+  for (const account of accounts) {
+    const folder = account.folders.find((f) => f.uri === target);
+    if (folder) {
+      return `${account.name}/${folder.path ?? folder.name}`;
+    }
+  }
+  return target;
+}
+
+// A rule sorts by its first condition. Rules that tie keep their order, and
+// rules with nothing to sort by go last.
+function sortRules(by) {
+  const keys = (rule) => {
+    const first = rule.conditions[0];
+    const text = conditionText(first);
+    if (by === "destination") {
+      return [destinationText(rule), text];
+    }
+    return by === "field" ? [ATTRIBUTES[first.attrib][0], text] : [text];
+  };
+  const compare = (a, b) =>
+    !a || !b ? !a - !b : a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+  config.rules.sort((x, y) => {
+    const a = keys(x);
+    const b = keys(y);
+    return a.reduce((result, key, i) => result || compare(key, b[i]), 0);
+  });
+}
+
 /* ---------- Action targets ---------- */
 
 function actionValue(action) {
@@ -529,6 +572,36 @@ async function loadLists() {
   renderRules();
 }
 
+/* ---------- Folders renamed, moved or deleted ---------- */
+
+// Follows the change in what is on screen, keeping unsaved edits unsaved.
+async function folderChanged({ kind, from, to, name, newName }) {
+  const uses = (cfg) =>
+    [...cfg.folders, ...cfg.rules.flatMap((r) => r.actions.map((a) => a.value))].some(
+      (v) => v === from || String(v).startsWith(`${from}/`)
+    );
+  const used = uses(config);
+  if (kind === "moved") {
+    remapFolders(config, from, to);
+    if (savedJson) {
+      const saved = JSON.parse(savedJson);
+      remapFolders(saved, from, to);
+      saved.folders.sort();
+      savedJson = JSON.stringify(saved);
+    }
+  }
+  await loadLists();
+  changed();
+  if (used) {
+    const what = {
+      moved: `is now "${newName}". The rules and checked folders were updated.`,
+      trashed: "was moved to Trash. Choose another folder where it was used.",
+      deleted: "was deleted. Choose another folder where it was used.",
+    }[kind];
+    showStatus(`Folder "${name}" ${what}`, kind !== "moved");
+  }
+}
+
 /* ---------- Export and import ---------- */
 
 const EXPORT_FORMAT = "power-filter-now-settings";
@@ -652,6 +725,22 @@ async function init() {
   $("save").addEventListener("click", saveConfig);
   $("revert").addEventListener("click", () => location.reload());
 
+  // One at a time, in the order they happen.
+  let folderChanges = Promise.resolve();
+  browser.powerFilter.onFolderChanged.addListener((change) => {
+    folderChanges = folderChanges.then(() => folderChanged(change)).catch((e) => console.error(e));
+  });
+  $("sort").addEventListener("click", () => {
+    const before = snapshot();
+    sortRules($("sortBy").value);
+    renderRules();
+    changed();
+    showStatus(
+      snapshot() === before
+        ? "The rules are already in that order."
+        : "Rules sorted. Order matters when a message matches more than one rule: try Preview, then Save to keep it."
+    );
+  });
   $("run").addEventListener("click", runNow);
   $("close").addEventListener("click", () => window.close());
   $("refresh").addEventListener("click", loadLists);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 (2026-12-21)
+- Sort rules by destination, condition text or field.
+- Rules and checked folders follow folders that are renamed or moved in Thunderbird.
+- A folder moved to Trash or deleted is not followed; the window reports it and shows it as missing.
+
 ## 1.4.0 (2026-12-18)
 - New add-on ID, `power-filter-now@katr.com`. Earlier versions must be removed first; settings do not carry over.
 - Requires Thunderbird 162 or later.

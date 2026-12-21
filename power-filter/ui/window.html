@@ -25,6 +25,15 @@
 
   <section id="filterSection">
     <div class="hint">Rules apply from the top down. Once a message is moved or deleted, later rules leave it alone.</div>
+    <div class="line">
+      <label for="sortBy">Sort rules by:</label>
+      <select id="sortBy">
+        <option value="destination">Destination</option>
+        <option value="text">Condition text</option>
+        <option value="field">Field</option>
+      </select>
+      <button id="sort" type="button">Sort</button>
+    </div>
     <div id="rules" class="rows"></div>
     <div class="line">
       <label for="which">Apply to:</label>

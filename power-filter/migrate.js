@@ -26,3 +26,25 @@ function migrate(config) {
   }
   return { ...rest, rules };
 }
+
+// Points every reference to the folder "from", or to a folder inside it, at
+// "to". Changes config in place and reports whether anything changed.
+function remapFolders(config, from, to) {
+  let changes = false;
+  const remap = (uri) => {
+    if (typeof uri === "string" && (uri === from || uri.startsWith(`${from}/`))) {
+      changes = true;
+      return to + uri.slice(from.length);
+    }
+    return uri;
+  };
+  config.folders = (config.folders ?? []).map(remap);
+  // Version 1.0 settings kept one set of actions beside the rules.
+  const actions = [...(config.actions ?? []), ...(config.rules ?? []).flatMap((r) => r.actions)];
+  for (const action of actions) {
+    if (action.type === "move" || action.type === "copy") {
+      action.value = remap(action.value);
+    }
+  }
+  return changes;
+}

@@ -10,6 +10,9 @@
       { "name": "clearLog", "type": "function", "async": true, "parameters": [] },
       { "name": "openLog", "type": "function", "async": true, "parameters": [] },
       { "name": "showLogFile", "type": "function", "async": true, "parameters": [] }
+    ],
+    "events": [
+      { "name": "onFolderChanged", "type": "function", "parameters": [{ "name": "change", "type": "any" }] }
     ]
   }
 ]

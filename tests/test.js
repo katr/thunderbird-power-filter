@@ -196,6 +196,20 @@ async function main() {
     $("#revert").click(); await sleep(2000);
     await check("revert after Enter test", view.document.querySelectorAll("#rules .rule").length === 3);
   }
+  {
+    const texts = () => [...view.document.querySelectorAll('#rules .rule .row:first-child > .part:nth-child(2) .value input[type="text"]')];
+    const type = (values) => texts().forEach((box, i) => { box.value = values[i]; box.dispatchEvent(new view.Event("input")); });
+    const sortBy = async (by) => { $("#sortBy").value = by; $("#sort").click(); await sleep(300); return texts().map((b) => b.value).join(); };
+    for (const by of ["text", "field", "destination"]) {
+      type(["zed", "Alpha", "mid"]);
+      const got = await sortBy(by);
+      await check("sort by " + by, got === "Alpha,mid,zed" && !$("#save").disabled && /sorted/.test($("#status").textContent), got);
+    }
+    await sortBy("text");
+    await check("sort says when nothing moves", /already/.test($("#status").textContent), $("#status").textContent);
+    $("#revert").click(); await sleep(2000);
+    await check("revert after sort", view.document.querySelectorAll("#rules .rule").length === 3 && view.document.querySelector("#save").disabled);
+  }
   await P.openLog(); await check("open log call", true); await H.log("NOTEPAD"); await sleep(3000);
   const before = JSON.stringify(await browser.storage.local.get("config"));
   $("#tNewMail").click(); await sleep(500);
@@ -251,6 +265,60 @@ async function main() {
   win.querySelector("#closeAbout").click();
   win.querySelector("#eraseLog").click(); await sleep(1000);
   await check("clear log button", (await raw.readLog()) === "");
+  // Folders renamed, moved, trashed and deleted.
+  {
+    await browser.storage.local.set({ config: cfg() });
+    await sleep(500);
+    await H.empty(src);
+    const top = await H.makeFolder(local, "Old"), sub = await H.makeFolder(top, "Sub"), holder = await H.makeFolder(local, "Holder");
+    const config = () => browser.storage.local.get("config").then((s) => s.config);
+    const settings = cfg({ folders: [top, sub], rules: [
+      { conditions: [T("any", "", "")], actions: [{ type: "copy", value: sub }] },
+    ], triggers: trig({ archive: true }) });
+    delete settings.matchMode; delete settings.terms; delete settings.actions;
+    await browser.storage.local.set({ config: settings });
+    await sleep(1000);
+    await H.add(top, msg("copied-once"), { read: false });
+    await H.archive(top); await sleep(5000);
+    await check("history recorded before rename", (await H.history()).some((k) => k.startsWith(`copy:${sub}|`)));
+
+    await browser.windows.create({ url: browser.runtime.getURL("ui/window.html"), type: "popup", width: 960, height: 860 });
+    await sleep(3000);
+    const views = browser.extension.getViews().filter((v) => v.location.href.includes("window.html"));
+    const v = views[views.length - 1];
+    const q = (sel) => v.document.querySelector(sel);
+    q("#dLog").click(); // an unsaved edit that must survive
+    await sleep(300);
+
+    await H.renameFolder(top, "New"); await sleep(3000);
+    const renamed = `${local}/New`, renamedSub = `${renamed}/Sub`;
+    let c = await config();
+    await check("rename updates saved settings", c.folders.includes(renamed) && c.folders.includes(renamedSub) && c.rules[0].actions[0].value === renamedSub, JSON.stringify(c.folders));
+    await check("rename updates history", (await H.history()).some((k) => k.startsWith(`copy:${renamedSub}|`)));
+    await check("rename updates the open window", q("#rules select.kind + .value select").value === renamedSub && /is now "New"/.test(q("#status").textContent), q("#status").textContent);
+    await check("unsaved edit kept through rename", !q("#save").disabled && q("#dLog").checked === false && c.debug.log === true);
+    q("#dLog").click(); await sleep(300);
+    await check("window still matches saved settings", q("#save").disabled);
+
+    await H.moveFolder(renamed, holder); await sleep(3000);
+    const moved = `${holder}/New`, movedSub = `${moved}/Sub`;
+    c = await config();
+    await check("move updates saved settings", c.folders.includes(moved) && c.folders.includes(movedSub) && c.rules[0].actions[0].value === movedSub, JSON.stringify(c.folders));
+
+    await H.moveFolder(moved, await H.trashUri(local)); await sleep(3000);
+    c = await config();
+    await check("trashed folder is not followed", c.rules[0].actions[0].value === movedSub, c.rules[0].actions[0].value);
+    await check("window flags a trashed folder", /moved to Trash/.test(q("#status").textContent) && /missing/.test(q("#rules select.kind + .value select").selectedOptions[0].textContent), q("#status").textContent);
+
+    const gone = await H.makeFolder(local, "Gone");
+    c.rules[0].actions[0].value = gone;
+    await browser.storage.local.set({ config: c });
+    await sleep(500);
+    await H.removeFolder(gone); await sleep(2000);
+    await check("deleted folder is left named", (await config()).rules[0].actions[0].value === gone);
+    await check("folder changes logged", /\[folders\] "Old" is now "New"/.test(await raw.readLog()) && /was deleted/.test(await raw.readLog()), await raw.readLog());
+    await P.configure(cfg());
+  }
   await H.log(`DONE fails=${fails}`);
 }
 main().catch(async (e) => { await H.log("CRASH " + e.message + " " + e.stack); await H.log("DONE"); }).finally(() => H.quit());

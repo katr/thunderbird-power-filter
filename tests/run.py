@@ -28,8 +28,8 @@ m["permissions"] += ["compose","compose.send","accountsRead"]
 m["background"]["scripts"] += ["test.js"]
 m["experiment_apis"]["harness"] = {"schema":"h.json","parent":{"scopes":["addon_parent"],"paths":[["harness"]],"script":"harness.js"}}
 json.dump(m, open(ext+"/manifest.json","w"))
-names = ["log","makeFolder","add","state","empty","getNewMail","archive","snapshot","quit"]
-json.dump([{"namespace":"harness","functions":[{"name":n,"type":"function","async":True,"parameters":[{"name":"a%d"%i,"type":"any"} for i in range({"log":1,"makeFolder":2,"add":3,"state":1,"empty":1,"archive":1,"snapshot":1}.get(n,0))]} for n in names]}], open(ext+"/h.json","w"))
+names = ["log","makeFolder","add","state","empty","getNewMail","archive","snapshot","renameFolder","moveFolder","removeFolder","trashUri","history","quit"]
+json.dump([{"namespace":"harness","functions":[{"name":n,"type":"function","async":True,"parameters":[{"name":"a%d"%i,"type":"any"} for i in range({"log":1,"makeFolder":2,"add":3,"state":1,"empty":1,"archive":1,"snapshot":1,"renameFolder":2,"moveFolder":2,"removeFolder":1,"trashUri":1}.get(n,0))]} for n in names]}], open(ext+"/h.json","w"))
 open(ext+"/harness.js","w").write(open(HERE+"/harness.js").read().replace("OUTPATH", json.dumps(os.path.normpath(D+"/results.txt"))))
 open(ext+"/test.js","w").write("const SHOT=%s;\n"%json.dumps(os.path.normpath(D+"/shot.png")) + open(HERE+"/test.js").read())
 os.makedirs(D+"/downloads"); os.makedirs(prof+"/extensions"); os.makedirs(prof+"/Mail/Local Folders"); os.makedirs(prof+"/Mail/pop")

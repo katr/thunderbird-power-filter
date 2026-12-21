@@ -45,6 +45,24 @@ browser.menus.onClicked.addListener((info) => {
   }
 });
 
+// Keep the saved settings pointing at folders that are renamed or moved. A
+// folder that is deleted or put in Trash is left as it is, to be reported as
+// missing rather than followed.
+let updating = Promise.resolve();
+browser.powerFilter.onFolderChanged.addListener((change) => {
+  if (change.kind !== "moved") {
+    return;
+  }
+  updating = updating
+    .then(async () => {
+      const { config } = await browser.storage.local.get("config");
+      if (config && remapFolders(config, change.from, change.to)) {
+        await browser.storage.local.set({ config });
+      }
+    })
+    .catch((e) => console.error("Power Filter:", e));
+});
+
 // The automatic triggers live in the experiment; keep it in step with what is saved.
 async function applyConfig() {
   const { config, accepted } = await browser.storage.local.get(["config", "accepted"]);

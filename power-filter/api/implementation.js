@@ -8,7 +8,7 @@
 /* globals ExtensionCommon, ChromeUtils, Services, Cc, Ci, Cr, Components, IOUtils, PathUtils */
 
 var powerFilter = class extends ExtensionCommon.ExtensionAPI {
-  getAPI() {
+  getAPI(context) {
     this.engine ??= createEngine();
     const engine = this.engine;
     return {
@@ -21,6 +21,11 @@ var powerFilter = class extends ExtensionCommon.ExtensionAPI {
         clearLog: async () => engine.clearLog(),
         openLog: async () => engine.openLog(),
         showLogFile: async () => engine.showLogFile(),
+        onFolderChanged: new ExtensionCommon.EventManager({
+          context,
+          name: "powerFilter.onFolderChanged",
+          register: (fire) => engine.onFolderChanged((change) => fire.async(change)),
+        }).api(),
       },
     };
   }
@@ -656,6 +661,92 @@ function createEngine() {
     }
   }
 
+  /* ---------- Renamed, moved and deleted folders ---------- */
+
+  const changeListeners = new Set();
+  const within = (uri, folder) => uri === folder || uri.startsWith(`${folder}/`);
+  const uriPath = (uri) => {
+    const path = uri.split("/").slice(3).join("/");
+    try {
+      return decodeURIComponent(path);
+    } catch (e) {
+      return path;
+    }
+  };
+
+  // Copies already made to a moved folder must still count as made.
+  async function moveHistory(from, to) {
+    await loadHistory();
+    let touched = false;
+    history = new Set(
+      [...history].map((key) => {
+        const copy = `copy:${from}`;
+        if (key.startsWith(`${copy}|`) || key.startsWith(`${copy}/`)) {
+          touched = true;
+          return `copy:${to}${key.slice(copy.length)}`;
+        }
+        return key;
+      })
+    );
+    if (touched) {
+      await saveHistory();
+    }
+  }
+
+  // kind: "moved" (includes renamed), "trashed" or "deleted". newFolder is
+  // where the folder is now, if it still exists.
+  function folderChanged(oldUri, newFolder) {
+    let kind = "deleted";
+    if (newFolder) {
+      kind = newFolder.isSpecialFolder(Ci.nsMsgFolderFlags.Trash, true) ? "trashed" : "moved";
+    }
+    const change = {
+      kind,
+      from: oldUri,
+      to: newFolder?.URI ?? "",
+      name: uriPath(oldUri),
+      newName: newFolder ? folderPath(newFolder) : "",
+    };
+    // Queued ahead of any later run, so history is up to date when it starts.
+    enqueue(async () => {
+      if (kind === "moved") {
+        await moveHistory(change.from, change.to);
+      }
+      const used =
+        config &&
+        [...config.folders, ...config.rules.flatMap((r) => r.actions.map((a) => a.value))].some((v) =>
+          within(String(v), change.from)
+        );
+      if (used) {
+        const what = {
+          moved: `is now "${change.newName}"; the settings were updated`,
+          trashed: "was moved to Trash; the settings still name the old folder",
+          deleted: "was deleted; the settings still name it",
+        }[kind];
+        await writeLog(config, [`[folders] "${change.name}" ${what}`]);
+      }
+    });
+    changeListeners.forEach((listener) => listener(change));
+  }
+
+  const structureListener = {
+    folderRenamed(oldFolder, newFolder) {
+      folderChanged(oldFolder.URI, newFolder);
+    },
+    folderMoveCopyCompleted(isMove, folder, newParent) {
+      if (isMove) {
+        folderChanged(folder.URI, newParent.getChildNamed(folder.name));
+      }
+    },
+    folderDeleted(folder) {
+      folderChanged(folder.URI, null);
+    },
+  };
+  MailServices.mfn.addListener(
+    structureListener,
+    MailServices.mfn.folderRenamed | MailServices.mfn.folderMoveCopyCompleted | MailServices.mfn.folderDeleted
+  );
+
   /* ---------- Data for the window ---------- */
 
   function getFolders() {
@@ -710,6 +801,10 @@ function createEngine() {
   }
 
   return {
+    onFolderChanged(listener) {
+      changeListeners.add(listener);
+      return () => changeListeners.delete(listener);
+    },
     openLog,
     getFolders,
     getTags: () => MailServices.tags.getAllTags().map((t) => ({ key: t.key, name: t.tag })),
@@ -724,6 +819,7 @@ function createEngine() {
       shuttingDown = true;
       clearInterval(periodicTimer);
       clearTimeout(flushTimer);
+      MailServices.mfn.removeListener(structureListener);
       if (newMailListening) {
         MailServices.mfn.removeListener(folderListener);
       }

@@ -54,6 +54,11 @@ var harness = class extends ExtensionCommon.ExtensionAPI {
         }
         return "no window";
       },
+      async renameFolder(uri, name) { F(uri).rename(name, null); },
+      async moveFolder(uri, parent) { MailServices.copy.copyFolder(F(uri), F(parent), true, null, null); },
+      async removeFolder(uri) { const f = F(uri); f.parent.propagateDelete(f, true); },
+      async trashUri(root) { return F(root).getFolderWithFlags(Ci.nsMsgFolderFlags.Trash).URI; },
+      async history() { return IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "power-filter-history.json")); },
       async quit() { Services.startup.quit(Ci.nsIAppStartup.eForceQuit); },
     };
     const wrapAll = {};

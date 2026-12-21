@@ -35,6 +35,12 @@ Each line reads "when this matches → do this". The buttons at the end of a lin
 - **Open log in Notepad**, **Show log in Explorer** and **Clear log** work on the log file. Clearing can't be undone.
 
 ## How it behaves
+- **Sort rules by** reorders the rules by destination, condition text or field, using each rule's
+  first condition. Save keeps the order. Order matters when a message matches more than one rule.
+- **Renaming or moving a folder** in Thunderbird updates the rules and checked folders, including
+  folders inside it. A folder moved to Trash or deleted is not followed: it shows as missing until
+  you choose another. A folder renamed on the mail server by another program or device may look
+  like a deletion and a new folder, so check your rules after doing that.
 - **Save** stores everything in the window, folder checks included. Unsaved edits apply to **Run Now** only and are dropped when you close the window.
 - **Automatic runs** (new mail, archiving, after sending, periodic) always use the saved settings, including the saved Preview and log options.
 - **Checked folders apply to every trigger.** For new mail, check the Inbox. For After Sending, check the Sent folder. For Archiving, check the folder you archive *from*.
