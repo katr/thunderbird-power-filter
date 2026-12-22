@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.5.0 (2026-12-21)
+- Closing the window or quitting with unsaved changes offers Save, Discard or Cancel.
 - Sort rules by destination, condition text or field.
 - Rules and checked folders follow folders that are renamed or moved in Thunderbird.
 - A folder moved to Trash or deleted is not followed; the window reports it and shows it as missing.

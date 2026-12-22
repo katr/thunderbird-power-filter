@@ -9,10 +9,18 @@
       { "name": "readLog", "type": "function", "async": true, "parameters": [] },
       { "name": "clearLog", "type": "function", "async": true, "parameters": [] },
       { "name": "openLog", "type": "function", "async": true, "parameters": [] },
-      { "name": "showLogFile", "type": "function", "async": true, "parameters": [] }
+      { "name": "showLogFile", "type": "function", "async": true, "parameters": [] },
+      {
+        "name": "setUnsaved",
+        "type": "function",
+        "async": true,
+        "parameters": [{ "name": "windowId", "type": "integer" }, { "name": "unsaved", "type": "boolean" }]
+      },
+      { "name": "quit", "type": "function", "async": true, "parameters": [{ "name": "restart", "type": "boolean" }] }
     ],
     "events": [
-      { "name": "onFolderChanged", "type": "function", "parameters": [{ "name": "change", "type": "any" }] }
+      { "name": "onFolderChanged", "type": "function", "parameters": [{ "name": "change", "type": "any" }] },
+      { "name": "onCloseRequested", "type": "function", "parameters": [{ "name": "request", "type": "any" }] }
     ]
   }
 ]

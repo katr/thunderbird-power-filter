@@ -83,6 +83,8 @@ let config;
 let accounts = [];
 let tags = [];
 let savedJson = "";
+let windowId = null;
+let closing = { quitting: false, restart: false };
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -130,6 +132,8 @@ function changed() {
   $("save").disabled = !dirty;
   $("revert").disabled = !dirty;
   $("unsaved").hidden = !dirty;
+  // Lets the window be held open if it is closed now.
+  browser.powerFilter.setUnsaved(windowId, dirty).catch((e) => console.error(e));
 }
 
 async function saveConfig() {
@@ -139,12 +143,13 @@ async function saveConfig() {
   const problem = automatic ? validate() : "";
   if (problem) {
     showStatus(`Not saved. ${problem}`, true);
-    return;
+    return false;
   }
   await browser.storage.local.set({ config });
   savedJson = snapshot();
   changed();
   showStatus("Configuration saved.");
+  return true;
 }
 
 function showStatus(text, isError = false) {
@@ -602,6 +607,26 @@ async function folderChanged({ kind, from, to, name, newName }) {
   }
 }
 
+/* ---------- Closing ---------- */
+
+function askAboutUnsaved(request) {
+  closing = request;
+  if (!$("unsavedDialog").open) {
+    $("unsavedDialog").showModal();
+  }
+}
+
+// Carries on closing, or quitting, once the unsaved changes are dealt with.
+async function finishClosing() {
+  $("unsavedDialog").close();
+  await browser.powerFilter.setUnsaved(windowId, false);
+  if (!closing.quitting) {
+    window.close();
+  } else if (!(await browser.powerFilter.quit(closing.restart))) {
+    changed(); // something else stopped the quit
+  }
+}
+
 /* ---------- Export and import ---------- */
 
 const EXPORT_FORMAT = "power-filter-now-settings";
@@ -709,6 +734,7 @@ async function importFile(file) {
 }
 
 async function init() {
+  windowId = (await browser.windows.getCurrent()).id;
   config = withDefaults((await browser.storage.local.get("config")).config);
 
   bindValue("which", config.which, "mode");
@@ -742,7 +768,27 @@ async function init() {
     );
   });
   $("run").addEventListener("click", runNow);
-  $("close").addEventListener("click", () => window.close());
+  $("close").addEventListener("click", () => {
+    if ($("save").disabled) {
+      window.close();
+    } else {
+      askAboutUnsaved({ quitting: false });
+    }
+  });
+  browser.powerFilter.onCloseRequested.addListener((request) => {
+    if (request.windowId === windowId) {
+      askAboutUnsaved(request);
+    }
+  });
+  $("unsavedSave").addEventListener("click", async () => {
+    if (await saveConfig()) {
+      await finishClosing();
+    } else {
+      $("unsavedDialog").close(); // the status line says why
+    }
+  });
+  $("unsavedDiscard").addEventListener("click", finishClosing);
+  $("unsavedCancel").addEventListener("click", () => $("unsavedDialog").close());
   $("refresh").addEventListener("click", loadLists);
   $("exportSettings").addEventListener("click", exportSettings);
   $("importSettings").addEventListener("click", () => $("importFile").click());

@@ -26,6 +26,14 @@ var powerFilter = class extends ExtensionCommon.ExtensionAPI {
           name: "powerFilter.onFolderChanged",
           register: (fire) => engine.onFolderChanged((change) => fire.async(change)),
         }).api(),
+        setUnsaved: async (windowId, unsaved) =>
+          engine.setUnsaved(context.extension.windowManager.get(windowId, context).window, windowId, unsaved),
+        quit: async (restart) => engine.quit(restart),
+        onCloseRequested: new ExtensionCommon.EventManager({
+          context,
+          name: "powerFilter.onCloseRequested",
+          register: (fire) => engine.onCloseRequested((request) => fire.async(request)),
+        }).api(),
       },
     };
   }
@@ -747,6 +755,68 @@ function createEngine() {
     MailServices.mfn.folderRenamed | MailServices.mfn.folderMoveCopyCompleted | MailServices.mfn.folderDeleted
   );
 
+  /* ---------- Closing with unsaved changes ---------- */
+
+  const guarded = new Map(); // window -> { windowId, unsaved, original, handler }
+  const closeListeners = new Set();
+
+  function askToClose(win, state, quitting, restart = false) {
+    win.focus();
+    closeListeners.forEach((listener) => listener({ windowId: state.windowId, quitting, restart }));
+  }
+
+  // Thunderbird calls a popup's onclose for the title bar button, Alt+F4 and
+  // Ctrl+W; returning false keeps the window open while the page asks.
+  function setUnsaved(win, windowId, unsaved) {
+    let state = guarded.get(win);
+    if (!state) {
+      if (!unsaved) {
+        return;
+      }
+      state = { windowId, original: win.onclose };
+      state.handler = function (event) {
+        // With nobody left to ask, never trap the window.
+        if (state.unsaved && closeListeners.size) {
+          askToClose(win, state, false);
+          return false;
+        }
+        return state.original ? state.original.call(this, event) : true;
+      };
+      win.onclose = state.handler;
+      win.addEventListener("unload", () => guarded.delete(win), { once: true });
+      guarded.set(win, state);
+    }
+    state.unsaved = unsaved;
+  }
+
+  const quitObserver = {
+    observe(subject, topic, data) {
+      const cancel = subject.QueryInterface(Ci.nsISupportsPRBool);
+      if (cancel.data || !closeListeners.size) {
+        return;
+      }
+      for (const [win, state] of guarded) {
+        if (!win.closed && state.unsaved) {
+          cancel.data = true;
+          askToClose(win, state, true, data === "restart");
+          return;
+        }
+      }
+    },
+  };
+  Services.obs.addObserver(quitObserver, "quit-application-requested");
+
+  // Carries on with a quit that was held, letting others object as usual.
+  function quit(restart) {
+    const cancel = Cc["@mozilla.org/supports-PRBool;1"].createInstance(Ci.nsISupportsPRBool);
+    Services.obs.notifyObservers(cancel, "quit-application-requested", restart ? "restart" : null);
+    if (!cancel.data) {
+      const { eAttemptQuit, eRestart } = Ci.nsIAppStartup;
+      Services.startup.quit(restart ? eAttemptQuit | eRestart : eAttemptQuit);
+    }
+    return !cancel.data;
+  }
+
   /* ---------- Data for the window ---------- */
 
   function getFolders() {
@@ -801,6 +871,12 @@ function createEngine() {
   }
 
   return {
+    setUnsaved,
+    quit,
+    onCloseRequested(listener) {
+      closeListeners.add(listener);
+      return () => closeListeners.delete(listener);
+    },
     onFolderChanged(listener) {
       changeListeners.add(listener);
       return () => changeListeners.delete(listener);
@@ -820,6 +896,13 @@ function createEngine() {
       clearInterval(periodicTimer);
       clearTimeout(flushTimer);
       MailServices.mfn.removeListener(structureListener);
+      Services.obs.removeObserver(quitObserver, "quit-application-requested");
+      for (const [win, state] of guarded) {
+        if (win.onclose === state.handler) {
+          win.onclose = state.original;
+        }
+      }
+      guarded.clear();
       if (newMailListening) {
         MailServices.mfn.removeListener(folderListener);
       }

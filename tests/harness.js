@@ -59,6 +59,23 @@ var harness = class extends ExtensionCommon.ExtensionAPI {
       async removeFolder(uri) { const f = F(uri); f.parent.propagateDelete(f, true); },
       async trashUri(root) { return F(root).getFolderWithFlags(Ci.nsMsgFolderFlags.Trash).URI; },
       async history() { return IOUtils.readJSON(PathUtils.join(PathUtils.profileDir, "power-filter-history.json")); },
+      // Tries to close the newest add-on window the way a person would.
+      async closeAttempt(how) {
+        if (how === "quit") {
+          const cancel = Cc["@mozilla.org/supports-PRBool;1"].createInstance(Ci.nsISupportsPRBool);
+          Services.obs.notifyObservers(cancel, "quit-application-requested", null);
+          return cancel.data;
+        }
+        const win = [...Services.wm.getEnumerator(null)].filter((w) => [...w.document.querySelectorAll("browser")]
+          .some((b) => b.currentURI?.spec.includes("ui/window.html"))).pop();
+        if (how === "ctrlw") {
+          win.tryToClose();
+          return !win.closed;
+        }
+        const event = new win.Event("close", { cancelable: true });
+        win.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
       async quit() { Services.startup.quit(Ci.nsIAppStartup.eForceQuit); },
     };
     const wrapAll = {};

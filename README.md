@@ -35,6 +35,8 @@ Each line reads "when this matches → do this". The buttons at the end of a lin
 - **Open log in Notepad**, **Show log in Explorer** and **Clear log** work on the log file. Clearing can't be undone.
 
 ## How it behaves
+- **Closing with unsaved changes**, or quitting Thunderbird, asks whether to Save, Discard or
+  Cancel.
 - **Sort rules by** reorders the rules by destination, condition text or field, using each rule's
   first condition. Save keeps the order. Order matters when a message matches more than one rule.
 - **Renaming or moving a folder** in Thunderbird updates the rules and checked folders, including

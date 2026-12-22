@@ -319,6 +319,46 @@ async function main() {
     await check("folder changes logged", /\[folders\] "Old" is now "New"/.test(await raw.readLog()) && /was deleted/.test(await raw.readLog()), await raw.readLog());
     await P.configure(cfg());
   }
+  // Closing with unsaved changes.
+  {
+    const popups = async () => (await browser.windows.getAll()).filter((w) => w.type === "popup");
+    for (const w of await popups()) await browser.windows.remove(w.id);
+    await sleep(1000);
+    const stored = () => browser.storage.local.get("config").then((s) => s.config);
+    const base = cfg({ folders: [src], terms: [T("from", "contains", "a")] });
+    await browser.storage.local.set({ config: base });
+    let v;
+    const q = (sel) => v.document.querySelector(sel);
+    const open = async () => {
+      await browser.windows.create({ url: browser.runtime.getURL("ui/window.html"), type: "popup", width: 960, height: 860 });
+      await sleep(3000);
+      v = browser.extension.getViews().filter((x) => x.location.href.includes("window.html")).pop();
+    };
+    await open();
+    await check("clean window does not hold a quit", (await H.closeAttempt("quit")) === false);
+    q("#tSent").click(); await sleep(500);
+    for (const [how, name] of [["x", "title bar close"], ["ctrlw", "Ctrl+W"], ["quit", "quit"]]) {
+      const held = await H.closeAttempt(how); await sleep(800);
+      await check(name + " is held and asks", held === true && q("#unsavedDialog").open, String(held));
+      q("#unsavedCancel").click(); await sleep(300);
+    }
+    q("#close").click(); await sleep(500);
+    await check("Close button asks", q("#unsavedDialog").open);
+    q("#unsavedDiscard").click(); await sleep(1500);
+    await check("Discard closes without saving", (await popups()).length === 0 && (await stored()).triggers.sent === false);
+    await open();
+    q("#tSent").click(); await sleep(500);
+    await H.closeAttempt("x"); await sleep(800);
+    q("#unsavedSave").click(); await sleep(1500);
+    await check("Save saves and closes", (await popups()).length === 0 && (await stored()).triggers.sent === true);
+    await open();
+    const box = q('#rules .rule .row > .part:nth-child(2) .value input[type="text"]');
+    box.value = ""; box.dispatchEvent(new v.Event("input")); await sleep(500);
+    await H.closeAttempt("x"); await sleep(800);
+    q("#unsavedSave").click(); await sleep(800);
+    await check("a save that fails keeps the window open", (await popups()).length === 1 && !q("#unsavedDialog").open && /Not saved/.test(q("#status").textContent), q("#status").textContent);
+    await P.configure(cfg());
+  }
   await H.log(`DONE fails=${fails}`);
 }
 main().catch(async (e) => { await H.log("CRASH " + e.message + " " + e.stack); await H.log("DONE"); }).finally(() => H.quit());

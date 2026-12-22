@@ -157,6 +157,10 @@ dialog {
   width: 90%;
   height: 80%;
 }
+#unsavedDialog {
+  width: fit-content;
+  height: fit-content;
+}
 #disclaimerDialog {
   width: 480px;
   height: fit-content;
