@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1 (2026-12-22)
+- On Mac and Linux, the log opens in the default app, and the log buttons are labelled to match.
+- Declares Thunderbird 162 as the highest supported version, as the add-on catalog requires. Later
+  Thunderbird versions need a newer release of the add-on.
+
 ## 1.5.0 (2026-12-21)
 - Closing the window or quitting with unsaved changes offers Save, Discard or Cancel.
 - Sort rules by destination, condition text or field.

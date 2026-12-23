@@ -33,6 +33,7 @@ Each line reads "when this matches → do this". The buttons at the end of a lin
 - Rules apply from the top down. Once a message is moved or deleted (or hits Stop), later rules leave it alone. After other actions, it goes on to the next rule.
 - Pick **All messages** as the field for a rule that matches everything.
 - **Open log in Notepad**, **Show log in Explorer** and **Clear log** work on the log file. Clearing can't be undone.
+  On Mac and Linux the first two read **Open log** and **Show log in Finder** (or **folder**).
 
 ## How it behaves
 - **Closing with unsaved changes**, or quitting Thunderbird, asks whether to Save, Discard or
@@ -88,7 +89,8 @@ It relies on Thunderbird internals, so a major update can break it. Thunderbird 
 - Test with `python tests/run.py` (Windows). Read the notes at the top of that file first.
 
 Tested on Thunderbird 162.0 (64-bit, Windows 10) with local folders and a POP3 account. IMAP is
-not yet tested. The manifest requires version 162 or later.
+not yet tested. The manifest allows version 162 only (`strict_max_version`), as the add-on catalog
+requires for add-ons of this kind. A new Thunderbird version needs a new release.
 
 ## License
 [Mozilla Public License 2.0](LICENSE). Copyright (c) 2026 KATR Software Inc.

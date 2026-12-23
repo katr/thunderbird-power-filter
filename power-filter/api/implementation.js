@@ -859,6 +859,10 @@ function createEngine() {
 
   async function openLog() {
     const file = await logFile();
+    if (Services.appinfo.OS !== "WINNT") {
+      file.launch(); // whatever the system opens .log files with
+      return;
+    }
     const notepad = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
     notepad.initWithPath(PathUtils.join(Services.env.get("SystemRoot") || "C:\\Windows", "System32", "notepad.exe"));
     if (!notepad.exists()) {

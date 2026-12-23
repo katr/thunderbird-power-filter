@@ -844,6 +844,12 @@ async function init() {
   });
   $("showLogFile").addEventListener("click", () => browser.powerFilter.showLogFile());
 
+  // The buttons are labelled for Windows; elsewhere there is no Notepad or Explorer.
+  const { os } = await browser.runtime.getPlatformInfo();
+  if (os !== "win") {
+    $("openLog").textContent = "Open log";
+    $("revealLog").textContent = os === "mac" ? "Show log in Finder" : "Show log in folder";
+  }
   updateEnabled();
   const { accepted } = await browser.storage.local.get("accepted");
   if (!(accepted?.version >= DISCLAIMER_VERSION)) {
