@@ -11,30 +11,25 @@ archive: the package holds the unminified source.
 Power Filter Now
 
 ## Summary
-Run your own set of filter rules across any server and local folders, on demand or automatically,
-with preview, logging and settings export.
+A separate power filter you can run on any set of server and local folders, on demand or automatically.
 
 ## Description
-Power Filter Now keeps a set of filter rules separate from Thunderbird's own message filters and
-runs them across any folders you check, server or local.
+Power Filter Now lets you combine multiple folders, rules and targets for more powerful, aggregated filtering. It keeps its own set of rules, separate from Thunderbird's message filters, and runs them across any server or local folders you check.
 
-- One window for folders, rules and triggers. Each rule has its own conditions and actions.
-- Run it yourself, or on new mail, when archiving, after sending, or every few minutes.
-- Apply to all, unread, read, recent or old mail.
-- Preview mode logs what would happen and changes nothing.
-- Destinations follow folders you rename or move.
-- Sort rules, and export or import your settings.
+• Set up folders, rules and triggers in one window. Each rule has its own conditions and actions.
+• Run it yourself, or on new mail, when archiving, after sending, or every few minutes.
+• Apply to all, unread, read, recent or old mail.
+• Preview mode logs what would happen and changes nothing.
+• Destinations follow folders you rename or move.
+• Sort rules, and export or import your settings.
 
-It can move, copy, forward, delete and change the status of many messages at once. Try new rules
-with "Preview only" first, and keep backups of mail that matters.
+It can move, copy, forward, delete and change the status of many messages at once. Try new rules with "Preview only" first, and keep backups of mail that matters.
 
-Privacy: the add-on sends no data to its developer and has no analytics. It reads mail in the
-folders you check, and stores its settings, log and history on your computer. Mail leaves your
-computer only as you direct, for example by a Forward action.
+Privacy: the add-on sends no data to its developer and has no analytics. It reads mail in the folders you check, and stores its settings, log and history on your computer. Mail leaves your computer only as you direct, for example by a Forward action.
 
-This add-on uses a Thunderbird Experiment, so Thunderbird asks for full access when you install
-it. Built and tested on Thunderbird 162 on Windows 10 with local folders and a POP3 account. IMAP
-has not been tested.
+This add-on uses a Thunderbird Experiment, so Thunderbird asks for full access when you install it. It supports Thunderbird 162 and has been tested on Windows 10 with local folders and a POP3 account. IMAP has not been tested.
+
+<b><i>Power Filter Now is provided "as is", without warranty of any kind, express or implied. It can move, copy, forward, delete and change the status of email, including automatically and on many messages at once. You are responsible for the folders and rules you choose.</i></b>
 
 ## Categories
 Pick the closest match on the form (something like message or folder management).
