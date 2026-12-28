@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.2 (unreleased)
+## 1.5.2 (2026-12-28)
 - An open window now lists folders as soon as they are added to Thunderbird.
 
 ## 1.5.1 (2026-12-22)

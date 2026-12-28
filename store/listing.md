@@ -4,7 +4,7 @@ Text to paste into the addons.thunderbird.net submission form. Field names and l
 the form have not been checked.
 
 ## File to upload
-`dist/power-filter-now-1.5.1.xpi`. No separate source
+`dist/power-filter-now-1.5.2.xpi`. No separate source
 archive: the package holds the unminified source.
 
 ## Name
@@ -50,7 +50,7 @@ Your choice. It may be shown publicly.
 `store/screenshot-main.png` (made-up test data). Caption: Folders, rules and triggers in one window.
 
 ## Version notes
-First catalog release. For Thunderbird 162.
+An open window now lists folders as soon as they are added. For Thunderbird 162.
 
 ## Privacy policy (paste the full text, not a link)
 Power Filter Now is made by KATR Software Inc.
@@ -75,7 +75,7 @@ Removing your data. Clear log empties the current log. Removing the add-on does 
 files above; delete them yourself.
 
 ## Notes to reviewer
-Source: https://github.com/katr/thunderbird-power-filter (tag 1.5.1). Plain JavaScript, no
+Source: https://github.com/katr/thunderbird-power-filter (tag 1.5.2). Plain JavaScript, no
 libraries, no build step beyond zipping, no remote code.
 
 No account or credentials are needed to test. Use any local folder with a few messages: check it,
