@@ -669,7 +669,7 @@ function createEngine() {
     }
   }
 
-  /* ---------- Renamed, moved and deleted folders ---------- */
+  /* ---------- New, renamed, moved and deleted folders ---------- */
 
   const changeListeners = new Set();
   const within = (uri, folder) => uri === folder || uri.startsWith(`${folder}/`);
@@ -737,13 +737,19 @@ function createEngine() {
     changeListeners.forEach((listener) => listener(change));
   }
 
+  // Nothing in the settings changes; an open window just relists the folders.
+  const folderAdded = () => changeListeners.forEach((listener) => listener({ kind: "added" }));
+
   const structureListener = {
+    folderAdded,
     folderRenamed(oldFolder, newFolder) {
       folderChanged(oldFolder.URI, newFolder);
     },
     folderMoveCopyCompleted(isMove, folder, newParent) {
       if (isMove) {
         folderChanged(folder.URI, newParent.getChildNamed(folder.name));
+      } else {
+        folderAdded();
       }
     },
     folderDeleted(folder) {
@@ -752,7 +758,10 @@ function createEngine() {
   };
   MailServices.mfn.addListener(
     structureListener,
-    MailServices.mfn.folderRenamed | MailServices.mfn.folderMoveCopyCompleted | MailServices.mfn.folderDeleted
+    MailServices.mfn.folderAdded |
+      MailServices.mfn.folderRenamed |
+      MailServices.mfn.folderMoveCopyCompleted |
+      MailServices.mfn.folderDeleted
   );
 
   /* ---------- Closing with unsaved changes ---------- */

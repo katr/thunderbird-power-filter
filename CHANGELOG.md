@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.2 (unreleased)
+- An open window now lists folders as soon as they are added to Thunderbird.
+
 ## 1.5.1 (2026-12-22)
 - On Mac and Linux, the log opens in the default app, and the log buttons are labelled to match.
 - Declares Thunderbird 162 as the highest supported version, as the add-on catalog requires. Later

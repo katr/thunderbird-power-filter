@@ -161,6 +161,7 @@ function showStatus(text, isError = false) {
 
 function renderFolders() {
   const box = $("folders");
+  const scroll = box.scrollTop;
   box.textContent = "";
   const checked = new Set(config.folders);
 
@@ -208,6 +209,7 @@ function renderFolders() {
     syncAccount();
   }
   updateCount();
+  box.scrollTop = scroll;
 }
 
 /* ---------- Section 2: criteria ---------- */
@@ -577,7 +579,7 @@ async function loadLists() {
   renderRules();
 }
 
-/* ---------- Folders renamed, moved or deleted ---------- */
+/* ---------- Folders added, renamed, moved or deleted ---------- */
 
 // Follows the change in what is on screen, keeping unsaved edits unsaved.
 async function folderChanged({ kind, from, to, name, newName }) {
@@ -753,8 +755,16 @@ async function init() {
 
   // One at a time, in the order they happen.
   let folderChanges = Promise.resolve();
+  const queue = (task) => (folderChanges = folderChanges.then(task).catch((e) => console.error(e)));
+  let addedTimer = null;
   browser.powerFilter.onFolderChanged.addListener((change) => {
-    folderChanges = folderChanges.then(() => folderChanged(change)).catch((e) => console.error(e));
+    if (change.kind !== "added") {
+      queue(() => folderChanged(change));
+      return;
+    }
+    // A server can announce many folders at once; relist after the last.
+    clearTimeout(addedTimer);
+    addedTimer = setTimeout(() => queue(loadLists), 500);
   });
   $("sort").addEventListener("click", () => {
     const before = snapshot();

@@ -290,6 +290,13 @@ async function main() {
     q("#dLog").click(); // an unsaved edit that must survive
     await sleep(300);
 
+    const added = await H.makeFolder(local, "Added"); await sleep(2000);
+    const listed = () => [...v.document.querySelectorAll("#folders input")].some((b) => b.dataset.uri === added);
+    const offered = () => [...q("#rules select.kind + .value select").options].some((o) => o.value === added);
+    await check("new folder appears in the folder list", listed());
+    await check("new folder appears in the destinations", offered());
+    await check("new folder leaves the settings unchanged", q("#dLog").checked === false && (await config()).debug.log === true);
+
     await H.renameFolder(top, "New"); await sleep(3000);
     const renamed = `${local}/New`, renamedSub = `${renamed}/Sub`;
     let c = await config();
